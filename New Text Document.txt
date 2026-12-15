@@ -1,0 +1,2412 @@
+                                                                                                                  
++--(kali?kali)-[~]
++-$ cd "$HOME/Kiyoto/TopAgent/Top Agent - Main"
+
+rg -n -i \
+"base_url|api_base|openai|endpoint|provider|llama|qwen|chat/completions" \
+--glob '*.py' \
+--glob '!tests/**' .
+./identity.py
+10:    context filled up it was the first thing llama.cpp dropped.
+12:The Qwen model underneath is an implementation detail: it is never named in
+23:_REJECTED_ASSISTANT_NAMES = {"", "qwen", "jarvis", "assistant", "ai", "chatgpt", "gemini", "claude"}
+65:        "Never say you are Qwen, ChatGPT, GPT, Alibaba, OpenAI or a generic \"AI language model\"; "
+97:    r"(?P<what>qwen|chatgpt|chat gpt|gpt|gpt 4|gpt4|openai|alibaba|gemini|claude|siri|alexa|cortana|jarvis|bard|llama|"
+181:                        r"(?:qwen|chatgpt|gpt[- ]?\d*|openai|gemini|claude|llama|alibaba(?: cloud)?)\b")
+183:                        r"(?:alibaba(?: cloud)?|openai|google|anthropic|meta|microsoft)\b")
+
+./provider_settings_ui.py
+1:"""Provider management: credential editor, provider status wording, global PROVIDERS page.
+3:The GUI never calls a provider, never stores or displays a secret.  A typed key goes to the adapter once
+4:(``set_credential`` / ``test_provider_connection(candidate_secret=...)``) and the field is cleared at once.
+13:import provider_catalog as pc
+31:def describe_provider_status(status):
+32:    """Multi-line plain text for a ProviderStatus (no secrets possible: everything is redacted)."""
+47:        lines.append("FALLBACK ACTIVE -> %s" % (status.fallback_to or "another provider"))
+63:        return "A credential is saved but was rejected by the provider."
+73:    return "Pricing / free-tier: not verified by the backend - check the provider's own page."
+77:    FEATURES = ("providers.credentials",)
+80:    def __init__(self, bridge, provider_id="", agent_id=None, parent=None):
+82:        self.provider_id = provider_id
+83:        self.provider_hold = pc.hold_reason(provider_id)    # deployment hold: no key entry / save / test / lookup
+105:        if self.provider_hold:
+107:            self.banner.setText(self.provider_hold)
+110:    def set_provider(self, provider_id, info=None):
+111:        self.provider_id = provider_id
+112:        self.provider_hold = pc.hold_reason(provider_id, info)
+115:        if self.provider_hold:
+116:            self.state_label.setText("KEY: not available (provider on hold). No key is read, saved or tested.")
+121:        if not self.provider_id or self.provider_hold:
+123:        self.call("get_credential_status", self.provider_id, self.agent_id,
+130:        if self.provider_hold:
+135:        self.call("set_credential", self.provider_id, secret, self.agent_id, busy=[self.save_btn, self.test_btn],
+140:        if self.provider_hold:
+152:        self.call("test_provider_connection", self.provider_id, self.agent_id, None, candidate,
+156:        if self.provider_hold:
+159:                                   "Remove the saved credential for this provider%s? The provider will stop working until a new key is saved."
+162:        self.call("remove_credential", self.provider_id, self.agent_id,
+167:class ProvidersPage(BasePanel):
+168:    """Global provider list with credentials, models, status and connection test."""
+169:    FEATURES = ("providers.list",)
+173:        self._providers = []
+174:        self.form.addWidget(make_label("PROVIDERS", "hdr"))
+175:        self.form.addWidget(make_label("Online services are optional. LOCAL needs no key. Each agent can use its own provider and credential "
+193:        self.selector_btn = make_button("CHOOSE API PROVIDER...", "primary", "Universal provider selector: provider, model, saved key and AI mode per agent.")                                                                  
+208:        self.call("list_providers", "llm", on_ok=self._fill)
+210:    def _fill(self, providers):
+211:        self._providers = list(providers)
+213:        for p in self._providers:
+215:            if pc.hold_reason(p.provider_id, p):
+218:            item.setData(core.Qt.UserRole, p.provider_id)
+220:        if self._providers:
+223:    def current_provider(self):
+225:        return self._providers[row] if 0 <= row < len(self._providers) else None
+228:        p = self.current_provider()
+233:        hold = pc.hold_reason(p.provider_id, p)
+236:            self.cred.set_provider(p.provider_id, p)
+245:        from provider_selector_ui import open_selector
+249:        p = self.current_provider()
+250:        if p is None or pc.hold_reason(p.provider_id, p):
+252:        self.call("get_provider_status", p.provider_id, None,
+253:                  on_ok=lambda st: self.avail.setText(describe_provider_status(st)[0]))
+256:        p = self.current_provider()
+257:        if p is None or pc.hold_reason(p.provider_id, p):
+267:        self.call("list_models", p.provider_id, refresh, on_ok=fill)
+270:        if event.type == "provider_status_changed":
+
+./gui_dev_tools/make_contract_doc.py
+24:   The GUI receives it through `JarvisUI.set_agent_backend(adapter)`. The GUI never imports `lily_runtime`, never starts a model, never calls a provider.
+28:4. **Secrets.** A credential travels GUI ? adapter **once** (`set_credential`, or `test_provider_connection(candidate_secret=...)`) and is never returned,
+33:6. **No claims you cannot back.** `ProviderInfo.pricing_note` / `ModelInfo.pricing_note` are displayed **only if** `pricing_verified=True`. Set it only when you verified the text.
+38:   Within a major version, changes are additive only (1.1 added the provider/credential-profile/vault methods listed in §6.2b) (new optional fields with defaults, new methods that default to *not implemented*, new feature keys, new event types).
+48:* **Your methods must be thread-safe.** The GUI can, for example, run `list_conversations("lily")` and `test_provider_connection("openai")` at the same time.                                                                    
+63:ErrorInfo(code: str, message: str, detail: str, retryable: bool, provider_id: str, data: dict)
+67:* "Business" outcomes that are not failures of the call itself (e.g. a connection test that reaches the provider and learns the key is wrong) are returned as                                                                    
+71:Provider/engine codes reuse `core/ai_router.AIError.kind`, so existing classification maps 1:1.
+77:| `quota` | reachable, rate/quota limit | "**QUOTA REACHED** (the provider is reachable)" |
+78:| `network`, `server`, `timeout`, `ssl` | cannot reach / service down | "**PROVIDER UNREACHABLE**" |
+79:| `model`, `blocked`, `empty`, `bad_response`, `request` | provider answered but unusable | message verbatim |
+115:### 6.2 Providers, credentials, fallback
+116:* `list_providers("llm")` returns **only providers you implement** (Gemini today; OpenAI/Anthropic when you add them) plus `"local"`. Do not list a provider you cannot call.
+118:* `get_credential_status/set_credential/remove_credential(provider_id, agent_id)`: `agent_id=None` is the shared credential, an agent id is that agent's own. Resolution order (agent-own ? shared ? environment) is yours;
+120:* `test_provider_connection(..., candidate_secret=...)` tests a typed key **without saving it**.
+121:* `get_provider_status` returns the last known state per provider (and per agent); emit `provider_status_changed` when it changes (e.g. quota hit during normal use). `fallback_active/fallback_to` must be true only while a fallback is really in use.
+124:### 6.2b Universal provider selector, credential profiles and the vault (contract 1.1)
+125:**Everything in this section is NEW in 1.1 and REQUIRES BACKEND IMPLEMENTATION.** Until implemented, the "CHOOSE API PROVIDER" dialog shows the twelve catalog
+126:providers with *NOT CONNECTED / NOT YET INTEGRATED*; nothing pretends to work. Existing 1.0 methods are unchanged and still valid.
+129:* The GUI owns only a *display catalog* (`provider_catalog.py`: names, logo keys, decorative accents) for these twelve providers, in this order: `gemini, groq, mistral, cloudflare, openrouter, cohere, nvidia_nim, zai, vercel_ai_gateway, huggingface, openai, anthropic`.
+130:  **Use exactly these ids** in `ProviderInfo.provider_id` (the GUI also tolerates a few aliases, see `provider_catalog.ALIASES`). Local Qwen is *not* a catalog provider: it is LOCAL mode and needs no key.
+131:* The backend decides **which providers are really implemented**. `list_providers("llm")` returns only providers that have (or are being given) an adapter; set `integrated=False` (+ `integration_note`) for a provider you list but cannot call yet.
+132:  A catalog provider you do not list at all is shown as NOT YET INTEGRATED. A provider you list that is not in the catalog is appended to the carousel (expandable) with a text logo.
+133:* `activation_hold` (non-empty reason text) is a deployment hold: the GUI disables key entry, SAVE, TEST, REMOVE and selection for that provider and **makes no credential, test or model-check call for it**.
+134:  Independently of this field the GUI has its own hold list (`DEPLOYMENT_HOLDS`): **`gemini` is held** (see `PROVIDER_CATALOG_AND_ASSETS.md`). The backend should also refuse credential/test calls for held providers.         
+137:*connection test* (last `test_provider_profile` result in this session) and *model verification* (`ModelInfo.verified` / `validate_model_id`). The status chip is green ("READY") only when the provider is
+141:* A *profile* is one saved secret of one provider (`CredentialProfile`: `profile_id`, `label`, masked last-4, `used_by_agents`). Several agents reference the same profile through `AIConfig.credential_profile_id` — the secret is stored once, never duplicated per agent.
+142:* Legacy 1.0 methods (`get_credential_status`, `set_credential`, `remove_credential`) remain; define them as operating on the provider's *default* profile (`agent_id=None`) / an agent-named profile.
+144:* Emit `credentials_changed(provider_id)` after any save/remove (payload never contains secrets).
+147:* Store secrets only with **Windows DPAPI (`CryptProtectData`), current-user scope** (not machine scope), via ctypes (no extra dependency; Windows 7 / Python 3.8 compatible). Store the encrypted blob, never the key; metadata files may hold only provider/profile/label/last-4.
+154:* `list_models` returns what the provider/registry really reports (no hard-coded lists in the GUI); those entries have `verified=True`.
+155:* If `ProviderInfo.supports_manual_model` is true the model box accepts a typed id. The GUI labels it *manual — NOT VERIFIED* until `validate_model_id` answers `verified`; `invalid` is shown as an error. The GUI still lets the user save an unverified id (the backend decides whether to accept it in `set_agent_ai_config`).
+157:**Per agent (Lily, Ultron, Shadow, Jarvis)** — `AIConfig` carries `mode` (`local|api|auto`), `provider_id`, `model_id`, `credential_profile_id` independently per agent.
+158:`provider_id`/`model_id` are the agent's selected *online* preference; **the backend must keep them when `mode=="local"`** and simply not use them for routing.
+159:* `local`: Qwen only, no key. `api`: the selected provider only; failures are shown, never hidden. `auto`: the selected provider while it is available, **falling back to local Qwen** when it is unavailable or fails (report it via `ProviderStatus.fallback_active`).
+161:### 6.3 Local brain (llama.cpp / Qwen)
+165:* A new `llama-cli` process is started per generation under one global lock. ? there is no persistent "loaded" state, and local agents run **one at a time**; put that in `concurrency_note`
+170:* The GUI never downloads models and never launches `llama-cli`.
+183:  a provider you cannot call must be absent or `state="unavailable"` with a `reason` (the GUI disables it). Online providers need a credential ? `state="needs_credential"` and use the credential methods with that `provider_id`.
+184:* Provider-specific controls are declared as `ProviderOption`s (rate, volume, stability…) and rendered generically; the GUI sends back `options={key: value}`.
+214:* `get_activity_log` returns structured entries; push new ones as `log_entry` events. Categories include `model_switch`, `provider`, `task`, `identity`, `voice`, `wake`.
+286:             "agent_config_changed": "reload the named settings tab (`aspect`)", "provider_status_changed": "provider/agent status block",                                                                                      
+290:             "retrieval_performed": "'last archive lookup' line", "credentials_changed": "provider selector reloads that provider's profiles", "log_entry": "activity logs", "capabilities_changed": "re-read capabilities, re-gate screens",
+
+./prompt_manager.py
+6:The chat template is a profile (ChatML for Qwen today) so another GGUF family
+
+./ui.py
+3900:        self._mission_btn.setToolTip("Mission Control: agents, tasks, memory, providers, local model and speech")
+5516:        provider = str(payload.get("provider_id") or "unknown")[:100]
+5528:            "Provider: %s\\n"
+5533:            "This request may incur charges. Check current provider "
+5536:        ) % (agent, provider, model, purpose, billing)
+
+./agent_contract.py
+35:CONTRACT_VERSION = "1.1"   # 1.1 = additive provider/credential-profile/vault methods (see NEW_IN_1_1)
+69:    # --- provider / engine errors: same meaning as core/ai_router.AIError.kind -------------
+101:    """Provider availability.  QUOTA_EXCEEDED is deliberately NOT the same as UNAVAILABLE."""
+120:    MANUAL = "manual"    # user picked a fallback provider/model
+121:    AUTO = "auto"        # backend decides (e.g. local Qwen)
+139:    LOCAL_MODEL = "local_model"   # shared llama.cpp engine busy with another agent
+157:    PROVIDER = "provider"
+165:    ALL = (CHAT, TASK, MODEL_SWITCH, PROVIDER, VOICE, WAKE, SPEECH, MEMORY, IDENTITY, SYSTEM, GUI)
+191:    "ai.config": "per-agent provider/model settings",
+194:    "providers.list": "provider list",
+195:    "providers.credentials": "credential management",
+196:    "providers.test": "provider connection test",
+197:    "providers.status": "provider status / quota",
+209:    "tts.online": "online voice providers",
+231:    "providers.details": "provider details and capabilities",
+232:    "providers.model_check": "model-id verification",
+233:    "credentials.profiles": "credential profiles (one saved key per provider/profile, shared by agents)",
+250:    provider_id: str = ""
+268:                provider_id: str = "", demo: bool = False, **data: Any) -> "Result":
+269:        return Result(False, None, ErrorInfo(code, message, detail, retryable, provider_id, dict(data)),
+344:    provider_id: str = ""         # "local", "gemini", ...
+345:    provider_label: str = ""
+366:# Providers, credentials, models
+372:    provider_id: str = ""
+382:class ProviderInfo:
+383:    provider_id: str = ""            # "local", "gemini", "openai", "anthropic", "elevenlabs", ...
+395:    integrated: bool = True              # False = known provider with NO working adapter yet -> GUI: NOT YET INTEGRATED
+399:    activation_hold: str = ""            # non-empty = deployment hold (reason text): GUI disables key/test/select for this provider
+404:    """Selected saved credential profiles for one agent/provider pair."""
+406:    provider_id: str = ""
+416:    provider_id: str = "local"
+419:    fallback_provider_id: str = ""
+426:    credential_profile_id: str = ""        # 1.1: which saved credential profile of provider_id this agent uses ("" = provider default)
+431:    provider_id: str = ""
+449:class ProviderStatus:
+450:    provider_id: str = ""
+465:    provider_id: str = ""
+475:    """1.1: one saved credential of one provider.  Several agents may reference the same profile (no duplication)."""
+477:    provider_id: str = ""
+507:# Local brain (llama.cpp / Qwen)
+543:    runtime_path: str = ""           # llama-cli path
+655:class ProviderOption:
+656:    """A provider-specific control the GUI renders generically."""
+669:class TTSProviderInfo:
+670:    provider_id: str = ""            # "system", "elevenlabs", ...
+676:    options: List[ProviderOption] = field(default_factory=list)
+683:    providers: List[TTSProviderInfo] = field(default_factory=list)
+690:    provider_id: str = ""
+1013:    "provider_status_changed": ("status",),          # ProviderStatus
+1024:    "credentials_changed": ("provider_id",),         # 1.1: a profile was saved/removed/changed (never carries a secret)
+1149:    # -- providers and credentials -----------------------------------------------------------
+1150:    def list_providers(self, kind: str = "llm") -> Result:
+1151:        """-> Result[List[ProviderInfo]] for kind in llm | tts | stt."""
+1152:        return self._ni("providers.list")
+1154:    def list_models(self, provider_id: str, refresh: bool = False) -> Result:
+1156:        return self._ni("providers.list")
+1166:    def get_agent_account_pool(self, agent_id: str, provider_id: str) -> Result:
+1170:    def set_agent_account_pool(self, agent_id: str, provider_id: str,
+1175:    def get_credential_status(self, provider_id: str, agent_id: Optional[str] = None) -> Result:
+1177:        return self._ni("providers.credentials")
+1179:    def set_credential(self, provider_id: str, secret: str, agent_id: Optional[str] = None) -> Result:
+1182:        return self._ni("providers.credentials")
+1184:    def remove_credential(self, provider_id: str, agent_id: Optional[str] = None) -> Result:
+1186:        return self._ni("providers.credentials")
+1188:    def test_provider_connection(self, provider_id: str, agent_id: Optional[str] = None,
+1193:        return self._ni("providers.test")
+1195:    def get_provider_status(self, provider_id: str, agent_id: Optional[str] = None) -> Result:
+1196:        """-> Result[ProviderStatus]."""
+1197:        return self._ni("providers.status")
+1199:    # -- 1.1 additions: provider details, credential profiles, vault, model verification ------
+1205:    def list_credential_profiles(self, provider_id: str) -> Result:
+1206:        """-> Result[List[CredentialProfile]] for one provider (masked; includes which agents use each profile)."""
+1209:    def save_credential_profile(self, provider_id: str, secret: str, profile_id: Optional[str] = None,
+1215:    def remove_credential_profile(self, provider_id: str, profile_id: str, force: bool = False) -> Result:
+1220:    def test_provider_profile(self, provider_id: str, model_id: Optional[str] = None,
+1224:        return self._ni("providers.test")
+1226:    def get_provider_details(self, provider_id: str) -> Result:
+1227:        """-> Result[ProviderInfo] including the 1.1 fields (integrated, supports_manual_model, activation_hold...)."""
+1228:        return self._ni("providers.details")
+1230:    def validate_model_id(self, provider_id: str, model_id: str, profile_id: Optional[str] = None) -> Result:
+1231:        """-> Result[ModelCheck]: is a manually typed model id known/valid for this provider?"""
+1232:        return self._ni("providers.model_check")
+1304:        """-> Result[VoiceOptions]: only providers/voices that really exist."""
+1312:                         provider_id: Optional[str] = None, voice_id: Optional[str] = None,
+1502:    "list_providers": ("list", ProviderInfo), "list_models": ("list", ModelInfo),
+1507:    "remove_credential": CredentialStatus, "test_provider_connection": ConnectionTestResult,
+1508:    "get_provider_status": ProviderStatus, "get_local_brain_settings": LocalBrainSettings,
+1535:    "test_provider_profile": ConnectionTestResult, "get_provider_details": ProviderInfo, "validate_model_id": ModelCheck,
+1539:# universal provider selector).  Existing 1.0 methods are unchanged.
+1541:              "remove_credential_profile", "test_provider_profile", "get_provider_details", "validate_model_id")
+
+./voice_settings_ui.py
+3:Only providers/voices the backend reports are offered; unavailable ones are shown disabled with the reason.
+14:from provider_settings_ui import CredentialEditor
+30:        self.form.addWidget(make_label("VOICE PROVIDER", "sec"))
+31:        self.provider = QComboBox()
+32:        self.form.addWidget(self.provider)
+33:        self.provider_note = make_label("", "warn")
+34:        self.form.addWidget(self.provider_note)
+57:        self.provider.currentIndexChanged.connect(self._provider_changed)
+74:        self.provider.blockSignals(True)
+75:        self.provider.clear()
+76:        for p in self._options.providers:
+78:            self.provider.addItem(p.label + ("" if ok else "  (%s)" % p.state.replace("_", " ")), p.provider_id)
+79:            self.provider.model().item(self.provider.count() - 1).setEnabled(ok or p.state == "needs_credential")
+80:        self.provider.setCurrentIndex(max(0, self.provider.findData(cfg.provider_id)))
+81:        self.provider.blockSignals(False)
+82:        self._provider_changed()
+86:    def _current_provider(self):
+87:        pid = self.provider.currentData()
+88:        return next((p for p in (self._options.providers if self._options else []) if p.provider_id == pid), None)
+90:    def _provider_changed(self, *_a):
+91:        p = self._current_provider()
+97:        self.provider_note.setText(p.reason if p.state != "available" else "")
+98:        self.provider_note.setVisible(p.state != "available")
+102:        if self._cfg is not None and self._cfg.provider_id == p.provider_id:
+109:            self.cred.set_provider(p.provider_id)
+170:        p = self._current_provider()
+171:        self.call("set_voice_config", self.agent_id, self.enabled.isChecked(), p.provider_id if p else None,
+
+./lily_status.py
+7:model/llama.cpp state, voice input mode and which voice parts are installed, tool/action/plugin
+237:    llama_ok = bool(s["llama_path"]) and os.path.isfile(s["llama_path"])
+239:    info = {"llama_found": llama_ok, "model_found": model_ok, "context": s["context"],
+240:            "template": s["chat_template"], "llama_path": s["llama_path"], "model_path": s["model_path"]}
+332:    if not (info["model"]["llama_found"] and info["model"]["model_found"]):
+376:    if m["llama_found"] and m["model_found"]:
+382:        if not m["llama_found"]:
+383:            missing.append("llama.cpp not found at '%s'" % m["llama_path"])
+
+./agent_settings_ui.py
+11:import provider_catalog as pc
+12:from provider_settings_ui import CredentialEditor, describe_provider_status, pricing_text
+155:        self._providers = []
+156:        self.form.addWidget(make_label("AI PROVIDER AND MODEL", "hdr"))
+158:        self.provider = QComboBox()
+161:        self.fb_provider = QComboBox()
+165:        for label, w in (("MODE", self.mode), ("PROVIDER", self.provider), ("MODEL", self.model),
+166:                         ("IF THE PROVIDER FAILS (fallback)", self.fb_policy), ("MANUAL FALLBACK PROVIDER", self.fb_provider),
+175:        self.selector_btn = make_button("CHOOSE API PROVIDER...", tip="Universal provider selector for this agent.")
+189:        self.provider.currentIndexChanged.connect(self._provider_changed)
+201:        self.call("list_providers", "llm", on_ok=self._got_providers)
+203:    def _got_providers(self, providers):
+204:        self._providers = list(providers)
+209:        for w in (self.mode, self.provider, self.fb_policy, self.fb_provider, self.scope):
+215:        self.provider.clear()
+216:        for p in self._providers:
+217:            self.provider.addItem(p.label, p.provider_id)
+218:        self.provider.setCurrentIndex(max(0, self.provider.findData(cfg.provider_id)))
+220:        names = {"none": "No fallback - show the error", "manual": "Use a provider I choose", "auto": "Automatic (backend decides)"}
+224:        self.fb_provider.clear()
+225:        for p in self._providers:
+226:            self.fb_provider.addItem(p.label, p.provider_id)
+227:        self.fb_provider.setCurrentIndex(max(0, self.fb_provider.findData(cfg.fallback_provider_id)))
+229:        for w in (self.mode, self.provider, self.fb_policy, self.fb_provider, self.scope):
+235:    def _provider_info(self):
+236:        pid = self.provider.currentData()
+237:        return next((p for p in self._providers if p.provider_id == pid), None)
+240:        pid = self.provider.currentData()
+256:        # The selected online provider is remembered in every mode (LOCAL simply does not use it).
+257:        self._provider_changed()
+260:        from provider_selector_ui import open_selector
+265:        info = self._provider_info()
+266:        return pc.hold_reason(self.provider.currentData() or "", info)
+268:    def _provider_changed(self, *_a):
+269:        info = self._provider_info()
+280:            self.cred.set_provider(self.provider.currentData(), info)
+284:        self._load_models(self._cfg.model_id if self._cfg and self._cfg.provider_id == (info.provider_id if info else "") else "")
+289:        self.cred.set_provider(self.provider.currentData())
+297:        self.fb_provider.setEnabled(manual)
+300:        pid = self.provider.currentData()
+303:        self.call("get_provider_status", pid, self.agent_id,
+304:                  on_ok=lambda st: self.status_box.setText(describe_provider_status(st)[0]))
+311:        cfg.provider_id = self.provider.currentData() or cfg.provider_id
+314:        cfg.fallback_provider_id = self.fb_provider.currentData() or "" if cfg.fallback_policy == "manual" else ""
+322:                  on_ok=lambda cfg: (self.set_status("Saved. Effective: %s / %s / %s." % (cfg.mode.upper(), cfg.provider_id, cfg.model_id or "default model"), "ok"),
+326:        pid = self.provider.currentData()
+334:        self.call("test_provider_connection", pid, self.agent_id, self.model.currentData(), None,
+338:        if event.type == "provider_status_changed":
+340:            if st is not None and st.provider_id == self.provider.currentData():
+341:                self.status_box.setText(describe_provider_status(st)[0])
+
+./mic_level_test.py
+137:                result = "INPUT LEVEL IS VERY LOUD AND BARELY CHANGES; possible stuck/incorrect audio endpoint."
+139:                result = "VOICE LEVEL CHANGE DETECTED; this endpoint appears to respond to speech."
+
+./provider_selector_ui.py
+1:"""Universal API provider selector (opened by "CHOOSE API PROVIDER").
+3:Carousel of API providers (logo, name, status), a SEPARATE model selector for the shown provider, credential
+5:Shadow, Jarvis - names come from the backend): AI mode, provider, model and credential profile are per agent.
+7:All real work goes through the adapter (``agent_contract``): provider list, models, credential profiles, secure
+9:never calls a provider and never writes a file.  Providers on hold (see provider_catalog.DEPLOYMENT_HOLDS) or without
+22:import provider_catalog as pc
+27:    ac.AIMode.LOCAL: "LOCAL: Qwen runs on this PC. No API key and no internet needed. The provider below is only remembered.",
+28:    ac.AIMode.API: "API: always use the selected online provider. Failures are shown, never hidden.",
+29:    ac.AIMode.AUTO: "AUTO: use the selected online provider when it is available; fall back to local Qwen if it is "
+34:class ProviderLogo(QWidget):
+35:    """Large centred logo: a bundled file from provider_assets/ when present, else a drawn text badge.
+47:        path = pc.find_logo_path(entry.provider_id)
+77:class ProviderSelectorPanel(BasePanel):
+78:    FEATURES = ()                              # gating is done per provider, not for the whole panel
+89:        self._providers_ok = False
+90:        self._token = 0                        # bumps on every provider change: stale async answers are dropped
+104:        self.form.addWidget(make_label("API PROVIDER", "hdr"))
+126:        self.prev_btn = make_button("<", tip="Previous provider")
+127:        self.next_btn = make_button(">", tip="Next provider")
+132:        self.logo = ProviderLogo(120)
+266:        self._load_providers()
+268:    def _load_providers(self):
+269:        if self.bridge.can("providers.list"):
+270:            self.call("list_providers", "llm", on_ok=lambda infos: self._got_providers(infos, True),
+271:                      on_fail=lambda e: self._got_providers([], False))
+273:            self._got_providers([], False)
+275:    def _got_providers(self, infos, ok):
+276:        self._providers_ok = bool(ok and self.bridge.connected)
+277:        self.entries = pc.build_entries(infos, self._providers_ok)
+283:        if self.agent_id and self.bridge.can("ai.config") and self._providers_ok:
+290:        """Refresh the selected provider without invalidating its pending requests."""
+304:            if cfg is not None and current is not None and pc.canonical_id(cfg.provider_id) == current.canonical:
+311:        if cfg is not None and cfg.provider_id:
+312:            canon = pc.canonical_id(cfg.provider_id)
+330:    # navigation: provider AND model always change together
+363:        pid = e.provider_id
+377:        if self.bridge.can("providers.status"):
+378:            self.call("get_provider_status", pid, self.agent_id or None, on_ok=lambda st: self._got_status(tok, st))
+382:            return                                                 # user already moved to another provider
+415:            if self._cfg is not None and pc.canonical_id(self._cfg.provider_id) == e.canonical:
+444:        if e is None or not e.actionable or not mid or mid in self.verified_ids() or not self.bridge.can("providers.model_check"):                                                                                              
+453:        self.call("validate_model_id", e.provider_id, mid, profile_id, on_ok=got)
+595:            provider_id=entry.provider_id,
+615:            entry.provider_id,
+629:                                                  and pc.canonical_id(self._cfg.provider_id) == self.current_entry().canonical) else ""
+681:            self.name.setText("No providers")
+711:            note = ("This provider has no working backend adapter yet. It cannot make API requests and cannot be selected."
+718:                note = (note + " " if note else "") + "The provider reports its quota/rate limit is reached (it is reachable)."
+742:        self.test_btn.setEnabled(bool(act and self.bridge.can("providers.test")))
+778:        can_mode = self.bridge.can("ai.config") and bool(self.agent_id) and self._providers_ok
+810:                self.call("list_credential_profiles", e.provider_id, on_ok=lambda ps: self._after_profiles(e, profile.profile_id, ps))
+818:            self.call("save_credential_profile", e.provider_id, typed, profile_id, label, busy=[self.save_btn], on_ok=saved, on_fail=failed)
+839:            self.set_status((prefix + " ") + "No agent selected or per-agent config unavailable: provider choice was not saved.", "warn")
+842:        cfg.agent_id, cfg.mode, cfg.provider_id = self.agent_id, self.mode, entry.provider_id
+847:                                       (prefix + " ") if prefix else "", self.bridge.name_of(self.agent_id), c.mode.upper(), c.provider_id,
+849:                                       " Mode is LOCAL, so this provider is remembered but not used - choose API or AUTO to use it."
+850:                                       if c.mode == ac.AIMode.LOCAL and c.provider_id != "local" else ""), "ok"),
+869:        self.call("test_provider_profile", e.provider_id, self.current_model_id() or None, profile_id, typed,
+883:            self.call("list_credential_profiles", e.provider_id, on_ok=lambda ps: self._after_profiles(e, "", ps))
+889:                self.call("remove_credential_profile", e.provider_id, p.profile_id, True, on_ok=removed)
+890:        self.call("remove_credential_profile", e.provider_id, p.profile_id, False, on_ok=removed, on_fail=failed)
+897:        if event.type == "credentials_changed" and pc.canonical_id(event.payload.get("provider_id", "")) == e.canonical and e.actionable:
+898:            self.call("list_credential_profiles", e.provider_id, on_ok=lambda ps: self._after_profiles(e, self.profile.profile_id if self.profile else "", ps))
+899:        elif event.type == "provider_status_changed":
+901:            if st is not None and pc.canonical_id(st.provider_id) == e.canonical:
+910:    dialog = ProviderSelectorDialog(bridge.adapter if bridge.connected else None, parent, agent_id)
+915:class ProviderSelectorDialog(QDialog):
+920:        self.setWindowTitle("MARK-LIV  /  PROVIDER CONTROL")
+927:        self.setObjectName("providerDialog")
+931:            QDialog#providerDialog { background-color: %s; }
+932:            QScrollArea#providerScrollArea { background-color: %s; border: none; }
+933:            QScrollArea#providerScrollArea QWidget#qt_scrollarea_viewport { background-color: %s; }
+934:            QWidget#providerPanel, QWidget#providerBody { background-color: %s; }
+937:        self.panel = ProviderSelectorPanel(self.bridge, agent_id)
+938:        self.panel.setObjectName("providerPanel")
+940:        self.panel.body.setObjectName("providerBody")
+943:        area.setObjectName("providerScrollArea")
+
+./lily_runtime.py
+225:LLAMA = _LOCAL_SETTINGS["llama_path"]
+
+./backups/account_pool_gui_20261215/nightfall/gui_compat/adapter.py
+18:from .m_providers import ProvidersMixin
+23:class NightfallAgentBackend(AgentsMixin, ProvidersMixin, LocalMixin, SpeechMixin, DataMixin, CoreMixin, ac.AgentBackendBase):
+48:            "ai.agent_credentials", "providers.list", "providers.credentials", "providers.test", "providers.status",
+49:            "providers.details", "providers.model_check", "credentials.profiles", "credentials.vault",
+70:        feats["tts.online"] = (A, "") if "elevenlabs" in self.svc.tts.backends else (N, "No online voice provider is configured.")                                                                                               
+
+./actions/web_search.py
+20:    # The merged build is local-only: Qwen cannot provide real web grounding.
+114:    the legacy package's endpoints are now rejected by DuckDuckGo (news() gets a
+125:            "DuckDuckGo blocks its endpoints, so every search will come back "
+
+./backups/account_pool_gui_20261215/nightfall/gui_compat/m_providers.py
+2:"""Contract methods: providers, models, per-agent AI config, credentials, credential profiles, vault (contract 1.1).
+5:fabricated provider data - models come only from a real list call; providers without an adapter are listed
+14:from ..errors import NightfallError, NotFound, ProviderHeld
+15:from ..provider_registry import ProviderRegistry
+24:class ProvidersMixin(object):
+27:    def registry(self) -> ProviderRegistry:
+30:            reg = self._registry = ProviderRegistry(self.svc.router)
+33:    def _pid(self, provider_id: str) -> str:
+34:        return holds.canonical(provider_id)
+36:    def _gate(self, provider_id: str, need_adapter: bool = True):
+37:        """None when the provider may be used, else the failure Result (unknown / on hold / no adapter)."""
+38:        pid = self._pid(provider_id)
+41:            return err(ac.ErrorCode.UNAVAILABLE, reason, provider_id=pid)
+45:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+47:            return err(ac.ErrorCode.UNSUPPORTED, "This provider is not integrated in the backend yet.", provider_id=pid)                                                                                                         
+50:    def _info(self, row: Dict[str, Any]) -> "ac.ProviderInfo":
+52:        return ac.ProviderInfo(row["provider_id"], row["label"], row["kind"], row["needs_credential"],
+58:        pid = row["provider_id"]
+84:    # -- providers -----------------------------------------------------------------------------------------------
+86:    def list_providers(self, kind="llm"):
+93:                out.append(ac.ProviderInfo(b["id"], b["id"], "tts", bool(b.get("needs_key")), False, "", False,
+98:            return ok([ac.ProviderInfo("google", "Google online recognition", "stt", False, False, "", False, ac.Availability.UNKNOWN,
+100:                       ac.ProviderInfo("vosk", "Vosk offline recognition", "stt", False, False, "", False, ac.Availability.UNKNOWN,
+105:    def get_provider_details(self, provider_id):
+106:        pid = self._pid(provider_id)
+110:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+114:    def list_models(self, provider_id, refresh=False):
+115:        pid = self._pid(provider_id)
+125:            return err(ac.ErrorCode.NO_KEY, "Save an API key for this provider to list its models.", provider_id=pid)
+135:                       retryable=kind in ("network", "timeout", "server", "rate_limit"), provider_id=pid)
+143:    def validate_model_id(self, provider_id, model_id, profile_id=None):
+144:        pid = self._pid(provider_id)
+158:            return ok(ac.ModelCheck(mid, "verified", "Listed by the provider."))
+159:        return ok(ac.ModelCheck(mid, "invalid", "The provider's own model list does not contain this id."))
+164:        p = a["provider"]
+174:            cfg.provider_id, cfg.model_id = prim.get("provider", "local"), prim.get("model", "")
+177:                cfg.fallback_policy, cfg.fallback_provider_id, cfg.fallback_model_id = ac.FallbackPolicy.MANUAL, fb[0]["provider"], fb[0].get("model", "")
+180:            ref = refs.get(cfg.provider_id, "")
+213:            patch.update(mode="local", primary={"provider": "local", "model": "inherit"}, fallback=[], local_fallback=False)
+215:            pid = self._pid(config.provider_id)
+220:                return err(ac.ErrorCode.INVALID_ARGUMENT, "Choose an online provider for API or AUTO mode, or use LOCAL mode.")
+227:                    return err(ac.ErrorCode.INVALID_ARGUMENT, "AUTO mode needs a fallback: automatic (local Qwen) or a chosen provider.")                                                                                       
+231:                    fb = self._pid(config.fallback_provider_id)
+238:                        patch.update(mode="auto", fallback=[{"provider": fb, "model": config.fallback_model_id or ""}], local_fallback=False)
+239:            patch["primary"] = {"provider": pid, "model": config.model_id or ""}
+243:                    return err(ac.ErrorCode.NOT_FOUND, "That credential profile does not exist.", provider_id=pid)
+247:        self.svc.agents.update(agent_id, {"provider": patch, "credential_ref": refs})
+261:            uses = (a["provider"].get("mode") != "local" and (a["provider"].get("primary") or {}).get("provider") == pid) or ref                                                                                                
+272:    def list_credential_profiles(self, provider_id):
+273:        bad = self._gate(provider_id)
+276:        pid = self._pid(provider_id)
+280:    def save_credential_profile(self, provider_id, secret, profile_id=None, label=""):
+281:        bad = self._gate(provider_id)
+284:        pid = self._pid(provider_id)
+288:                       provider_id=pid)
+292:            return err(ac.ErrorCode.INVALID_ARGUMENT, "That profile id is not allowed.", provider_id=pid)
+297:        self.emit("credentials_changed", "", provider_id=pid, profile_id=profile_id, change="saved")
+298:        self.add_log("", "info", "provider", "A credential profile for %s was saved." % pid, profile=profile_id)
+303:    def remove_credential_profile(self, provider_id, profile_id, force=False):
+304:        bad = self._gate(provider_id)
+307:        pid = self._pid(provider_id)
+310:            return err(ac.ErrorCode.UNSUPPORTED, "That key comes from an environment variable; remove it from the environment instead.", provider_id=pid)
+312:            return err(ac.ErrorCode.NOT_FOUND, "That credential profile does not exist.", provider_id=pid)
+315:            return err(ac.ErrorCode.CONFLICT, "Agents still use this profile. Remove it anyway to switch them to the provider default.",
+316:                       provider_id=pid, used_by=used)
+324:        self.emit("credentials_changed", "", provider_id=pid, profile_id=profile_id, change="removed")
+325:        self.add_log("", "info", "provider", "A credential profile for %s was removed." % pid, profile=profile_id)
+343:    def get_credential_status(self, provider_id, agent_id=None):
+344:        pid = self._pid(provider_id)
+351:                return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+355:    def set_credential(self, provider_id, secret, agent_id=None):
+356:        pid = self._pid(provider_id)
+370:    def remove_credential(self, provider_id, agent_id=None):
+371:        pid = self._pid(provider_id)
+387:            return err(ac.ErrorCode.UNSUPPORTED, "The local engine is tested from the local model settings.", provider_id=pid)                                                                                                  
+391:                return err(ac.ErrorCode.NO_KEY, "No key is saved or typed for this provider.", provider_id=pid)
+393:        out = self.svc.router.test_provider(pid, profile if profile and profile != "env" else None, model_id or "", False,
+397:            res = ac.ConnectionTestResult(True, pid, model_id or "", ms, safe(out.get("message") or "The provider accepted the key.", 200), None, ac.Availability.AVAILABLE)                                                    
+407:            self.emit("provider_status_changed", agent_id, status=self._provider_status(pid, agent_id or None))
+408:        self.add_log(agent_id, "info" if res.ok else "warn", "provider", "Connection test for %s: %s." % (pid, "ok" if res.ok else (res.error.code if res.error else "failed")))
+412:    def test_provider_connection(self, provider_id, agent_id=None, model_id=None, candidate_secret=None):
+413:        pid = self._pid(provider_id)
+422:    def test_provider_profile(self, provider_id, model_id=None, profile_id=None, candidate_secret=None):
+423:        return self._run_test(self._pid(provider_id), profile_id, model_id or "", candidate_secret)
+425:    def _provider_status(self, pid: str, agent_id: Optional[str]) -> "ac.ProviderStatus":
+436:        return ac.ProviderStatus(pid, agent_id or "", avail, safe(reason, 200), err_info, time.time() if (t is not None and t.ok) else None,
+440:    def get_provider_status(self, provider_id, agent_id=None):
+441:        pid = self._pid(provider_id)
+447:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+448:        return ok(self._provider_status(pid, agent_id))
+450:    # build_provider_status is used by the event translator
+451:    def build_provider_status(self, provider_id: str, agent_id: Optional[str] = None):
+453:            return self._provider_status(self._pid(provider_id or "local"), agent_id)
+455:            return ac.ProviderStatus(provider_id or "", agent_id or "", ac.Availability.UNKNOWN, "Unknown provider.", None, None, None, False, "", time.time())                                                                 
+
+./actions/computer_settings.py
+104:            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+106:            interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+107:            vol       = cast(interface, POINTER(IAudioEndpointVolume))
+169:            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+171:            interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+172:            vol       = cast(interface, POINTER(IAudioEndpointVolume))
+
+./backups/account_pool_gui_20261215/agent_contract.py
+35:CONTRACT_VERSION = "1.1"   # 1.1 = additive provider/credential-profile/vault methods (see NEW_IN_1_1)
+69:    # --- provider / engine errors: same meaning as core/ai_router.AIError.kind -------------
+101:    """Provider availability.  QUOTA_EXCEEDED is deliberately NOT the same as UNAVAILABLE."""
+120:    MANUAL = "manual"    # user picked a fallback provider/model
+121:    AUTO = "auto"        # backend decides (e.g. local Qwen)
+139:    LOCAL_MODEL = "local_model"   # shared llama.cpp engine busy with another agent
+157:    PROVIDER = "provider"
+165:    ALL = (CHAT, TASK, MODEL_SWITCH, PROVIDER, VOICE, WAKE, SPEECH, MEMORY, IDENTITY, SYSTEM, GUI)
+191:    "ai.config": "per-agent provider/model settings",
+194:    "providers.list": "provider list",
+195:    "providers.credentials": "credential management",
+196:    "providers.test": "provider connection test",
+197:    "providers.status": "provider status / quota",
+209:    "tts.online": "online voice providers",
+231:    "providers.details": "provider details and capabilities",
+232:    "providers.model_check": "model-id verification",
+233:    "credentials.profiles": "credential profiles (one saved key per provider/profile, shared by agents)",
+250:    provider_id: str = ""
+268:                provider_id: str = "", demo: bool = False, **data: Any) -> "Result":
+269:        return Result(False, None, ErrorInfo(code, message, detail, retryable, provider_id, dict(data)),
+344:    provider_id: str = ""         # "local", "gemini", ...
+345:    provider_label: str = ""
+366:# Providers, credentials, models
+372:    provider_id: str = ""
+382:class ProviderInfo:
+383:    provider_id: str = ""            # "local", "gemini", "openai", "anthropic", "elevenlabs", ...
+395:    integrated: bool = True              # False = known provider with NO working adapter yet -> GUI: NOT YET INTEGRATED
+399:    activation_hold: str = ""            # non-empty = deployment hold (reason text): GUI disables key/test/select for this provider
+406:    provider_id: str = "local"
+409:    fallback_provider_id: str = ""
+416:    credential_profile_id: str = ""        # 1.1: which saved credential profile of provider_id this agent uses ("" = provider default)
+421:    provider_id: str = ""
+439:class ProviderStatus:
+440:    provider_id: str = ""
+455:    provider_id: str = ""
+465:    """1.1: one saved credential of one provider.  Several agents may reference the same profile (no duplication)."""
+467:    provider_id: str = ""
+497:# Local brain (llama.cpp / Qwen)
+533:    runtime_path: str = ""           # llama-cli path
+645:class ProviderOption:
+646:    """A provider-specific control the GUI renders generically."""
+659:class TTSProviderInfo:
+660:    provider_id: str = ""            # "system", "elevenlabs", ...
+666:    options: List[ProviderOption] = field(default_factory=list)
+673:    providers: List[TTSProviderInfo] = field(default_factory=list)
+680:    provider_id: str = ""
+1003:    "provider_status_changed": ("status",),          # ProviderStatus
+1014:    "credentials_changed": ("provider_id",),         # 1.1: a profile was saved/removed/changed (never carries a secret)
+1139:    # -- providers and credentials -----------------------------------------------------------
+1140:    def list_providers(self, kind: str = "llm") -> Result:
+1141:        """-> Result[List[ProviderInfo]] for kind in llm | tts | stt."""
+1142:        return self._ni("providers.list")
+1144:    def list_models(self, provider_id: str, refresh: bool = False) -> Result:
+1146:        return self._ni("providers.list")
+1156:    def get_credential_status(self, provider_id: str, agent_id: Optional[str] = None) -> Result:
+1158:        return self._ni("providers.credentials")
+1160:    def set_credential(self, provider_id: str, secret: str, agent_id: Optional[str] = None) -> Result:
+1163:        return self._ni("providers.credentials")
+1165:    def remove_credential(self, provider_id: str, agent_id: Optional[str] = None) -> Result:
+1167:        return self._ni("providers.credentials")
+1169:    def test_provider_connection(self, provider_id: str, agent_id: Optional[str] = None,
+1174:        return self._ni("providers.test")
+1176:    def get_provider_status(self, provider_id: str, agent_id: Optional[str] = None) -> Result:
+1177:        """-> Result[ProviderStatus]."""
+1178:        return self._ni("providers.status")
+1180:    # -- 1.1 additions: provider details, credential profiles, vault, model verification ------
+1186:    def list_credential_profiles(self, provider_id: str) -> Result:
+1187:        """-> Result[List[CredentialProfile]] for one provider (masked; includes which agents use each profile)."""
+1190:    def save_credential_profile(self, provider_id: str, secret: str, profile_id: Optional[str] = None,
+1196:    def remove_credential_profile(self, provider_id: str, profile_id: str, force: bool = False) -> Result:
+1201:    def test_provider_profile(self, provider_id: str, model_id: Optional[str] = None,
+1205:        return self._ni("providers.test")
+1207:    def get_provider_details(self, provider_id: str) -> Result:
+1208:        """-> Result[ProviderInfo] including the 1.1 fields (integrated, supports_manual_model, activation_hold...)."""
+1209:        return self._ni("providers.details")
+1211:    def validate_model_id(self, provider_id: str, model_id: str, profile_id: Optional[str] = None) -> Result:
+1212:        """-> Result[ModelCheck]: is a manually typed model id known/valid for this provider?"""
+1213:        return self._ni("providers.model_check")
+1285:        """-> Result[VoiceOptions]: only providers/voices that really exist."""
+1293:                         provider_id: Optional[str] = None, voice_id: Optional[str] = None,
+1483:    "list_providers": ("list", ProviderInfo), "list_models": ("list", ModelInfo),
+1486:    "remove_credential": CredentialStatus, "test_provider_connection": ConnectionTestResult,
+1487:    "get_provider_status": ProviderStatus, "get_local_brain_settings": LocalBrainSettings,
+1514:    "test_provider_profile": ConnectionTestResult, "get_provider_details": ProviderInfo, "validate_model_id": ModelCheck,
+1518:# universal provider selector).  Existing 1.0 methods are unchanged.
+1520:              "remove_credential_profile", "test_provider_profile", "get_provider_details", "validate_model_id")
+
+./verify_build.py
+6:No API key, personal memory, speech model, or local Qwen model is required for
+
+./backups/voice_wake_v2_20261102_080925/lily_gui.py
+89:            self.ui.write_log("SYS: Gemini is on deployment hold; supported online providers are managed per agent in Mission Control.")
+
+./backups/voice_wake_v2_20261102_080925/selftest.py
+181:    if not d["llama_found"]:
+182:        return [("Local model", FAIL, "llama.cpp not found at '%s'. Set llama_path in config/local_settings.json "
+183:                                      "or put llama-cli.exe in the 'llama' folder." % d["llama_path"])]
+188:        return [("Local model", PASS, "llama.cpp and model files found (live test skipped: --quick)")]
+206:    if "qwen" in low or "alibaba" in low:
+
+./ui_before_visualfix_v3.py
+3804:        self._mission_btn.setToolTip("Mission Control: agents, tasks, memory, providers, local model, speech")
+
+./backups/voice_controls_before_patch_20261102_215254/ui.py
+3855:        self._mission_btn.setToolTip("Mission Control: agents, tasks, memory, providers, local model and speech")
+
+./ui_before_selector_logo_transparency.py
+3844:        self._mission_btn.setToolTip("Mission Control: agents, tasks, memory, providers, local model and speech")
+
+./backups/voice_controls_before_patch_20261102_215254/lily_gui.py
+90:            self.ui.write_log("SYS: Gemini is on deployment hold; supported online providers are managed per agent in Mission Control.")
+
+./backups/account_pool_engine_20261215/nightfall/router.py
+2:"""Per-agent provider routing.
+4:Modes (agent["provider"]["mode"]):
+5:  strict - ONLY the primary provider. Any failure is returned to the caller; nothing else is ever tried.
+9:A circuit breaker skips a provider that keeps failing with transport/server errors, in auto mode only.
+20:from .providers.base import ChatRequest, ChatResponse, ProviderError
+29:    def __init__(self, error: ProviderError, attempts: List[Dict[str, Any]]):
+42:        self.provider = response.provider
+46:class ProviderRouter(object):
+47:    def __init__(self, providers: Dict[str, Any], credentials, telemetry_path: Optional[str] = None,
+50:        self.providers = dict(providers)
+59:        self._tel = {"schema": 1, "providers": {}, "fallbacks": 0, "since": now_iso()}
+62:            if status in ("ok", "restored") and isinstance(data.get("providers"), dict):
+66:    def provider(self, pid: str):
+67:        p = self.providers.get(pid)
+69:            raise NotFound("unknown provider %r" % pid)
+73:        return self._tel["providers"].setdefault(pid, {"ok": 0, "failed": 0, "errors": {}, "last_error": "",
+113:                   "providers": {k: dict(v) for k, v in self._tel["providers"].items()}}
+114:            for pid in out["providers"]:
+115:                out["providers"][pid]["breaker_open"] = self.breaker_open(pid)
+120:            self._tel = {"schema": 1, "providers": {}, "fallbacks": 0, "since": now_iso()}
+126:        pol = agent.get("provider") or {}
+131:        primary = pol.get("primary") or {"provider": "local", "model": local_model}
+132:        steps = [(primary["provider"], primary.get("model") or "")]
+133:        if primary["provider"] == "local" and not primary.get("model"):
+137:                steps.append((fb["provider"], fb.get("model") or ""))
+151:        pol = agent.get("provider") or {}
+156:        last = None    # type: Optional[ProviderError]
+159:                prov = self.provider(pid)
+161:                last = ProviderError("not_configured", str(exc), pid)
+162:                attempts.append({"provider": pid, "model": model, "ok": False, "kind": "not_configured"})
+167:                last = ProviderError("held", holds.hold_reason(pid), pid)
+168:                attempts.append({"provider": pid, "model": model, "ok": False, "kind": "held"})
+173:                attempts.append({"provider": pid, "model": model, "ok": False, "kind": "skipped_breaker"})
+178:                    raise ProviderError("cancelled", "cancelled", pid)
+191:                attempts.append({"provider": pid, "model": resp.model, "ok": True, "ms": ms})
+197:            except ProviderError as exc:
+200:                attempts.append({"provider": pid, "model": model, "ok": False, "kind": exc.kind,
+208:                    self._publish("chat.provider_fallback", agent.get("id"), request_id,
+211:            last = ProviderError("not_configured", "no provider is available for this agent", "")
+214:    def test_provider(self, pid: str, agent_ref: Optional[str] = None, model: str = "", deep: bool = False,
+220:            prov = self.provider(pid)
+229:                    raise ProviderError("no_key", "no API key is set for %s" % prov.display_name, pid)
+232:        except ProviderError as exc:
+241:            prov = self.provider(pid)
+246:        except ProviderError as exc:
+
+./ui_before_selector_logo_fix_v2.py
+3856:        self._mission_btn.setToolTip("Mission Control: agents, tasks, memory, providers, local model and speech")
+
+./backups/account_pool_engine_20261215/nightfall/secrets_store.py
+1:"""Credential vault. Secrets are write-only for the GUI: nothing outside the provider layer ever gets a secret back,
+9:    only provider id, profile id, label, last four characters and timestamps.
+11:  * Providers under a deployment hold (``holds.py``, currently Gemini) are neither read nor written: ``set``
+32:    "openai": ("OPENAI_API_KEY",), "anthropic": ("ANTHROPIC_API_KEY",),
+132:    """"openai" -> ("openai", "default"); "openai:work" -> ("openai", "work")."""
+133:    provider, _, profile = str(ref).partition(":")
+134:    return provider, profile or DEFAULT_PROFILE
+137:def make_ref(provider: str, profile_id: Optional[str]) -> str:
+138:    return provider if not profile_id or profile_id == DEFAULT_PROFILE else "%s:%s" % (provider, profile_id)
+204:    def _env_secret(self, provider: str) -> str:
+205:        for name in ENV_VARS.get(provider, ()) + ("NIGHTFALL_KEY_%s" % provider.upper(),):
+226:            provider, profile = split_ref(ref)
+228:            return {"provider_id": provider, "profile_id": profile, "label": profile,
+236:        provider, profile = split_ref(ref)
+237:        holds.ensure_not_held(provider)
+252:                "provider_id": provider, "profile_id": profile,
+267:        return self.status(provider, None if profile == DEFAULT_PROFILE else profile)
+281:    # -- read side (providers only) ------------------------------------------------------------------------------
+282:    def resolve(self, provider: str, agent_ref: Optional[str] = None) -> Tuple[str, str]:
+283:        """(secret, source). Order: environment > profile ref > provider default > legacy Gemini file.
+284:        A held provider returns ("", "") without touching the environment or any file."""
+285:        if holds.is_held(provider):
+287:        env = self._env_secret(provider)
+293:                s = self._peek("%s:%s" % (provider, agent_ref))
+296:            s = self._peek(provider)
+299:        if provider == "gemini":
+306:    def status(self, provider: str, agent_ref: Optional[str] = None) -> Dict[str, Any]:
+307:        held = holds.hold_reason(provider)
+309:            return {"provider": provider, "configured": False, "masked": "", "source": "hold", "storage": "none",
+311:        secret, source = self.resolve(provider, agent_ref)
+312:        out = {"provider": provider, "configured": bool(secret), "masked": mask(secret) if secret else "",
+325:    def profiles(self, provider: str) -> List[Dict[str, Any]]:
+326:        """Metadata of the stored profiles of one provider (never a secret), plus an environment override entry."""
+327:        if holds.is_held(provider):
+330:        env = self._env_secret(provider)
+333:            out.append({"profile_id": "env", "provider_id": provider, "label": "Environment variable",
+339:                if p != provider:
+342:                out.append({"profile_id": prof, "provider_id": provider, "label": m.get("label") or prof,
+347:    def has_profile(self, provider: str, profile_id: str) -> bool:
+349:            return make_ref(provider, profile_id) in self._data["items"]
+351:    def remove_profile(self, provider: str, profile_id: str) -> bool:
+352:        if holds.is_held(provider):
+356:        return self.clear(make_ref(provider, profile_id))
+
+./backups/provider_upgrade_20261215/provider_settings_ui.py
+1:"""Provider management: credential editor, provider status wording, global PROVIDERS page.
+3:The GUI never calls a provider, never stores or displays a secret.  A typed key goes to the adapter once
+4:(``set_credential`` / ``test_provider_connection(candidate_secret=...)``) and the field is cleared at once.
+13:import provider_catalog as pc
+31:def describe_provider_status(status):
+32:    """Multi-line plain text for a ProviderStatus (no secrets possible: everything is redacted)."""
+47:        lines.append("FALLBACK ACTIVE -> %s" % (status.fallback_to or "another provider"))
+63:        return "A credential is saved but was rejected by the provider."
+73:    return "Pricing / free-tier: not verified by the backend - check the provider's own page."
+77:    FEATURES = ("providers.credentials",)
+80:    def __init__(self, bridge, provider_id="", agent_id=None, parent=None):
+82:        self.provider_id = provider_id
+83:        self.provider_hold = pc.hold_reason(provider_id)    # deployment hold: no key entry / save / test / lookup
+105:        if self.provider_hold:
+107:            self.banner.setText(self.provider_hold)
+110:    def set_provider(self, provider_id, info=None):
+111:        self.provider_id = provider_id
+112:        self.provider_hold = pc.hold_reason(provider_id, info)
+115:        if self.provider_hold:
+116:            self.state_label.setText("KEY: not available (provider on hold). No key is read, saved or tested.")
+121:        if not self.provider_id or self.provider_hold:
+123:        self.call("get_credential_status", self.provider_id, self.agent_id,
+130:        if self.provider_hold:
+135:        self.call("set_credential", self.provider_id, secret, self.agent_id, busy=[self.save_btn, self.test_btn],
+140:        if self.provider_hold:
+152:        self.call("test_provider_connection", self.provider_id, self.agent_id, None, candidate,
+156:        if self.provider_hold:
+159:                                   "Remove the saved credential for this provider%s? The provider will stop working until a new key is saved."
+162:        self.call("remove_credential", self.provider_id, self.agent_id,
+167:class ProvidersPage(BasePanel):
+168:    """Global provider list with credentials, models, status and connection test."""
+169:    FEATURES = ("providers.list",)
+173:        self._providers = []
+174:        self.form.addWidget(make_label("PROVIDERS", "hdr"))
+175:        self.form.addWidget(make_label("Online services are optional. LOCAL needs no key. Each agent can use its own provider and credential "
+193:        self.selector_btn = make_button("CHOOSE API PROVIDER...", "primary", "Universal provider selector: provider, model, saved key and AI mode per agent.")                                                                  
+208:        self.call("list_providers", "llm", on_ok=self._fill)
+210:    def _fill(self, providers):
+211:        self._providers = list(providers)
+213:        for p in self._providers:
+215:            if pc.hold_reason(p.provider_id, p):
+218:            item.setData(core.Qt.UserRole, p.provider_id)
+220:        if self._providers:
+223:    def current_provider(self):
+225:        return self._providers[row] if 0 <= row < len(self._providers) else None
+228:        p = self.current_provider()
+233:        hold = pc.hold_reason(p.provider_id, p)
+236:            self.cred.set_provider(p.provider_id, p)
+245:        from provider_selector_ui import open_selector
+249:        p = self.current_provider()
+250:        if p is None or pc.hold_reason(p.provider_id, p):
+252:        self.call("get_provider_status", p.provider_id, None,
+253:                  on_ok=lambda st: self.avail.setText(describe_provider_status(st)[0]))
+256:        p = self.current_provider()
+257:        if p is None or pc.hold_reason(p.provider_id, p):
+267:        self.call("list_models", p.provider_id, refresh, on_ok=fill)
+270:        if event.type == "provider_status_changed":
+
+./model_settings_ui.py
+1:"""LOCAL BRAIN / QWEN SETTINGS.
+4:model, never starts llama.cpp, and never edits the model path directly.  The backend owns validation.
+41:        self.form.addWidget(make_label("LOCAL BRAIN / QWEN SETTINGS", "hdr"))
+42:        self.form.addWidget(make_label("Local models run through llama.cpp on this PC. This screen registers and selects model files; "
+98:        self.runtime.setText("llama.cpp: %s   %s" % (s.runtime_path or "(not configured)",
+
+./backups/provider_upgrade_20261215/provider_selector_ui.py
+1:"""Universal API provider selector (opened by "CHOOSE API PROVIDER").
+3:Carousel of API providers (logo, name, status), a SEPARATE model selector for the shown provider, credential
+5:Shadow, Jarvis - names come from the backend): AI mode, provider, model and credential profile are per agent.
+7:All real work goes through the adapter (``agent_contract``): provider list, models, credential profiles, secure
+9:never calls a provider and never writes a file.  Providers on hold (see provider_catalog.DEPLOYMENT_HOLDS) or without
+21:import provider_catalog as pc
+26:    ac.AIMode.LOCAL: "LOCAL: Qwen runs on this PC. No API key and no internet needed. The provider below is only remembered.",
+27:    ac.AIMode.API: "API: always use the selected online provider. Failures are shown, never hidden.",
+28:    ac.AIMode.AUTO: "AUTO: use the selected online provider when it is available; fall back to local Qwen if it is "
+33:class ProviderLogo(QWidget):
+34:    """Large centred logo: a bundled file from provider_assets/ when present, else a drawn text badge.
+46:        path = pc.find_logo_path(entry.provider_id)
+76:class ProviderSelectorPanel(BasePanel):
+77:    FEATURES = ()                              # gating is done per provider, not for the whole panel
+88:        self._providers_ok = False
+89:        self._token = 0                        # bumps on every provider change: stale async answers are dropped
+99:        self.form.addWidget(make_label("API PROVIDER", "hdr"))
+121:        self.prev_btn = make_button("<", tip="Previous provider")
+122:        self.next_btn = make_button(">", tip="Next provider")
+127:        self.logo = ProviderLogo(120)
+229:        self._load_providers()
+231:    def _load_providers(self):
+232:        if self.bridge.can("providers.list"):
+233:            self.call("list_providers", "llm", on_ok=lambda infos: self._got_providers(infos, True),
+234:                      on_fail=lambda e: self._got_providers([], False))
+236:            self._got_providers([], False)
+238:    def _got_providers(self, infos, ok):
+239:        self._providers_ok = bool(ok and self.bridge.connected)
+240:        self.entries = pc.build_entries(infos, self._providers_ok)
+246:        if self.agent_id and self.bridge.can("ai.config") and self._providers_ok:
+258:            # The user navigated while the config was loading: keep their provider; refresh only if it is the saved one.
+259:            if cfg is not None and current is not None and pc.canonical_id(cfg.provider_id) == current.canonical:
+263:        if cfg is not None and cfg.provider_id:
+264:            canon = pc.canonical_id(cfg.provider_id)
+276:    # navigation: provider AND model always change together
+306:        pid = e.provider_id
+310:        if self.bridge.can("providers.status"):
+311:            self.call("get_provider_status", pid, self.agent_id or None, on_ok=lambda st: self._got_status(tok, st))
+315:            return                                                 # user already moved to another provider
+347:            if self._cfg is not None and pc.canonical_id(self._cfg.provider_id) == e.canonical:
+376:        if e is None or not e.actionable or not mid or mid in self.verified_ids() or not self.bridge.can("providers.model_check"):                                                                                              
+385:        self.call("validate_model_id", e.provider_id, mid, profile_id, on_ok=got)
+398:                                                  and pc.canonical_id(self._cfg.provider_id) == self.current_entry().canonical) else ""
+450:            self.name.setText("No providers")
+480:            note = ("This provider has no working backend adapter yet. It cannot make API requests and cannot be selected."
+487:                note = (note + " " if note else "") + "The provider reports its quota/rate limit is reached (it is reachable)."
+511:        self.test_btn.setEnabled(bool(act and self.bridge.can("providers.test")))
+513:        can_mode = self.bridge.can("ai.config") and bool(self.agent_id) and self._providers_ok
+545:                self.call("list_credential_profiles", e.provider_id, on_ok=lambda ps: self._after_profiles(e, profile.profile_id, ps))
+553:            self.call("save_credential_profile", e.provider_id, typed, profile_id, label, busy=[self.save_btn], on_ok=saved, on_fail=failed)
+573:            self.set_status((prefix + " ") + "No agent selected or per-agent config unavailable: provider choice was not saved.", "warn")
+576:        cfg.agent_id, cfg.mode, cfg.provider_id = self.agent_id, self.mode, entry.provider_id
+581:                                       (prefix + " ") if prefix else "", self.bridge.name_of(self.agent_id), c.mode.upper(), c.provider_id,
+583:                                       " Mode is LOCAL, so this provider is remembered but not used - choose API or AUTO to use it."
+584:                                       if c.mode == ac.AIMode.LOCAL and c.provider_id != "local" else ""), "ok"),
+603:        self.call("test_provider_profile", e.provider_id, self.current_model_id() or None, profile_id, typed,
+617:            self.call("list_credential_profiles", e.provider_id, on_ok=lambda ps: self._after_profiles(e, "", ps))
+623:                self.call("remove_credential_profile", e.provider_id, p.profile_id, True, on_ok=removed)
+624:        self.call("remove_credential_profile", e.provider_id, p.profile_id, False, on_ok=removed, on_fail=failed)
+631:        if event.type == "credentials_changed" and pc.canonical_id(event.payload.get("provider_id", "")) == e.canonical and e.actionable:
+632:            self.call("list_credential_profiles", e.provider_id, on_ok=lambda ps: self._after_profiles(e, self.profile.profile_id if self.profile else "", ps))
+633:        elif event.type == "provider_status_changed":
+635:            if st is not None and pc.canonical_id(st.provider_id) == e.canonical:
+644:    dialog = ProviderSelectorDialog(bridge.adapter if bridge.connected else None, parent, agent_id)
+649:class ProviderSelectorDialog(QDialog):
+654:        self.setWindowTitle("MARK-LIV  /  PROVIDER CONTROL")
+661:        self.setObjectName("providerDialog")
+665:            QDialog#providerDialog { background-color: %s; }
+666:            QScrollArea#providerScrollArea { background-color: %s; border: none; }
+667:            QScrollArea#providerScrollArea QWidget#qt_scrollarea_viewport { background-color: %s; }
+668:            QWidget#providerPanel, QWidget#providerBody { background-color: %s; }
+671:        self.panel = ProviderSelectorPanel(self.bridge, agent_id)
+672:        self.panel.setObjectName("providerPanel")
+674:        self.panel.body.setObjectName("providerBody")
+677:        area.setObjectName("providerScrollArea")
+
+./core/gemini.py
+7:existing local llama.cpp/Qwen engine, AUTO also stays local, and API mode
+11:The local Qwen engine is text-only. When an attachment is supplied, the
+21:_LOCAL_MEDIA_NOTE="[Local mode note: a visual/file attachment was supplied. The bundled Qwen2 0.5B text model cannot directly see image pixels, so do not invent visual details.]"
+92:    """Text-only view (what the local Qwen model gets): the text plus one note if any attachment was supplied."""
+
+./backups/provider_upgrade_20261215/nightfall/agents.py
+6:* All settings (personality, provider policy, voice, wake words, memory access, language) are per agent.
+24:PROVIDER_MODES = ("strict", "auto", "local")
+51:        "provider": {"mode": "local", "primary": {"provider": "local", "model": "inherit"}, "fallback": [],
+125:    if not isinstance(d, dict) or not str(d.get("provider") or "").strip():
+126:        raise BadRequest("%s needs a provider" % what)
+127:    prov = str(d["provider"]).strip().lower()
+130:        raise BadRequest("invalid provider id %r" % prov)
+131:    holds.ensure_not_held(prov)          # a provider on deployment hold cannot be newly selected
+134:    return {"provider": prov, "model": model}
+314:        elif key == "provider":
+315:            pr = a["provider"]
+318:                    if v not in PROVIDER_MODES:
+319:                        raise BadRequest("provider mode must be one of %s" % ", ".join(PROVIDER_MODES))
+325:                        raise BadRequest("fallback must be a list of at most 4 provider/model entries")
+338:                    raise BadRequest("unknown provider field %r" % k)
+
+./core/avatar_mesh.py
+182:    ph = np.linspace(0.0, 2.0 * np.pi, _NECK_SEGS, endpoint=False)
+
+./backups/provider_upgrade_20261215/nightfall/adapter.py
+26:from .providers.anthropic import AnthropicProvider
+27:from .providers.gemini import GeminiProvider
+28:from .providers.local import LocalProvider
+29:from .providers.openai import OpenAIProvider
+30:from .router import ProviderRouter, RouteError
+82:        providers = {"local": LocalProvider(self.inference, self.models), "openai": OpenAIProvider(),
+83:                     "anthropic": AnthropicProvider(), "gemini": GeminiProvider()}
+84:        self.router = ProviderRouter(providers, self.credentials, paths.telemetry_file, pub)
+152:                "credentials": {p: self.credentials.status(p) for p in ("openai", "anthropic", "gemini", "elevenlabs")},
+332:        self.agents.update(agent_id, {"provider": {"local_model": model_id}}); return self.agents.get(agent_id)["provider"]
+334:    # -- providers ---------------------------------------------------------------------------------------------
+336:    def list_providers(self):
+339:                for pid, p in self.router.providers.items()]
+342:    def list_provider_models(self, provider, agent_id=None):
+343:        holds.ensure_not_held(provider)
+344:        ref = (self.agents.get(agent_id).get("credential_ref") or {}).get(provider) if agent_id else None
+345:        return self.router.list_models(provider, ref)
+348:    def set_credential(self, provider, secret, agent_id=None):
+349:        holds.ensure_not_held(provider)
+350:        if provider not in self.router.providers and provider != "elevenlabs":
+351:            raise NotFound("unknown provider %r" % provider)
+352:        ref = provider if not agent_id else "%s:%s" % (provider, agent_id)
+355:            cr = dict(self.agents.get(agent_id).get("credential_ref") or {}); cr[provider] = agent_id
+360:    def clear_credential(self, provider, agent_id=None):
+361:        return {"cleared": self.credentials.clear(provider if not agent_id else "%s:%s" % (provider, agent_id))}
+364:    def credential_status(self, provider, agent_id=None):
+365:        return self.credentials.status(provider, agent_id)
+368:    def test_provider(self, provider, model=None, agent_id=None, deep=False):
+369:        holds.ensure_not_held(provider)
+371:        ref = (self.agents.get(agent_id).get("credential_ref") or {}).get(provider) if agent_id else None
+372:        self._bg(lambda: self.bus.publish("provider.test_result", agent_id, rid,
+373:                 dict(self.router.test_provider(provider, ref, model or "", deep), provider=provider)), "nightfall-provtest")
+377:    def set_agent_provider(self, agent_id, policy):
+378:        self.agents.update(agent_id, {"provider": policy}); return self.agents.get(agent_id)["provider"]
+381:    def provider_telemetry(self):
+
+./core/ai_router.py
+5:connection, or sends a Gemini request. LOCAL uses the configured llama.cpp /
+6:Qwen model; AUTO stays local; API reports that Gemini is unavailable. The
+7:provider selector for supported online providers is handled by Contract 1.1's
+
+./backups/provider_upgrade_20261215/nightfall/gui_compat/m_providers.py
+2:"""Contract methods: providers, models, per-agent AI config, credentials, credential profiles, vault (contract 1.1).
+5:fabricated provider data - models come only from a real list call; providers without an adapter are listed
+14:from ..errors import NightfallError, NotFound, ProviderHeld
+15:from ..provider_registry import ProviderRegistry
+24:class ProvidersMixin(object):
+27:    def registry(self) -> ProviderRegistry:
+30:            reg = self._registry = ProviderRegistry(self.svc.router)
+33:    def _pid(self, provider_id: str) -> str:
+34:        return holds.canonical(provider_id)
+36:    def _gate(self, provider_id: str, need_adapter: bool = True):
+37:        """None when the provider may be used, else the failure Result (unknown / on hold / no adapter)."""
+38:        pid = self._pid(provider_id)
+41:            return err(ac.ErrorCode.UNAVAILABLE, reason, provider_id=pid)
+45:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+47:            return err(ac.ErrorCode.UNSUPPORTED, "This provider is not integrated in the backend yet.", provider_id=pid)                                                                                                         
+50:    def _info(self, row: Dict[str, Any]) -> "ac.ProviderInfo":
+52:        return ac.ProviderInfo(row["provider_id"], row["label"], row["kind"], row["needs_credential"],
+58:        pid = row["provider_id"]
+84:    # -- providers -----------------------------------------------------------------------------------------------
+86:    def list_providers(self, kind="llm"):
+93:                out.append(ac.ProviderInfo(b["id"], b["id"], "tts", bool(b.get("needs_key")), False, "", False,
+98:            return ok([ac.ProviderInfo("google", "Google online recognition", "stt", False, False, "", False, ac.Availability.UNKNOWN,
+100:                       ac.ProviderInfo("vosk", "Vosk offline recognition", "stt", False, False, "", False, ac.Availability.UNKNOWN,
+105:    def get_provider_details(self, provider_id):
+106:        pid = self._pid(provider_id)
+110:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+114:    def list_models(self, provider_id, refresh=False):
+115:        pid = self._pid(provider_id)
+125:            return err(ac.ErrorCode.NO_KEY, "Save an API key for this provider to list its models.", provider_id=pid)
+135:                       retryable=kind in ("network", "timeout", "server", "rate_limit"), provider_id=pid)
+143:    def validate_model_id(self, provider_id, model_id, profile_id=None):
+144:        pid = self._pid(provider_id)
+158:            return ok(ac.ModelCheck(mid, "verified", "Listed by the provider."))
+159:        return ok(ac.ModelCheck(mid, "invalid", "The provider's own model list does not contain this id."))
+164:        p = a["provider"]
+174:            cfg.provider_id, cfg.model_id = prim.get("provider", "local"), prim.get("model", "")
+177:                cfg.fallback_policy, cfg.fallback_provider_id, cfg.fallback_model_id = ac.FallbackPolicy.MANUAL, fb[0]["provider"], fb[0].get("model", "")
+180:            ref = refs.get(cfg.provider_id, "")
+213:            patch.update(mode="local", primary={"provider": "local", "model": "inherit"}, fallback=[], local_fallback=False)
+215:            pid = self._pid(config.provider_id)
+220:                return err(ac.ErrorCode.INVALID_ARGUMENT, "Choose an online provider for API or AUTO mode, or use LOCAL mode.")
+227:                    return err(ac.ErrorCode.INVALID_ARGUMENT, "AUTO mode needs a fallback: automatic (local Qwen) or a chosen provider.")                                                                                       
+231:                    fb = self._pid(config.fallback_provider_id)
+238:                        patch.update(mode="auto", fallback=[{"provider": fb, "model": config.fallback_model_id or ""}], local_fallback=False)
+239:            patch["primary"] = {"provider": pid, "model": config.model_id or ""}
+243:                    return err(ac.ErrorCode.NOT_FOUND, "That credential profile does not exist.", provider_id=pid)
+247:        self.svc.agents.update(agent_id, {"provider": patch, "credential_ref": refs})
+261:            uses = (a["provider"].get("mode") != "local" and (a["provider"].get("primary") or {}).get("provider") == pid) or ref                                                                                                
+272:    def list_credential_profiles(self, provider_id):
+273:        bad = self._gate(provider_id)
+276:        pid = self._pid(provider_id)
+280:    def save_credential_profile(self, provider_id, secret, profile_id=None, label=""):
+281:        bad = self._gate(provider_id)
+284:        pid = self._pid(provider_id)
+288:                       provider_id=pid)
+292:            return err(ac.ErrorCode.INVALID_ARGUMENT, "That profile id is not allowed.", provider_id=pid)
+297:        self.emit("credentials_changed", "", provider_id=pid, profile_id=profile_id, change="saved")
+298:        self.add_log("", "info", "provider", "A credential profile for %s was saved." % pid, profile=profile_id)
+303:    def remove_credential_profile(self, provider_id, profile_id, force=False):
+304:        bad = self._gate(provider_id)
+307:        pid = self._pid(provider_id)
+310:            return err(ac.ErrorCode.UNSUPPORTED, "That key comes from an environment variable; remove it from the environment instead.", provider_id=pid)
+312:            return err(ac.ErrorCode.NOT_FOUND, "That credential profile does not exist.", provider_id=pid)
+315:            return err(ac.ErrorCode.CONFLICT, "Agents still use this profile. Remove it anyway to switch them to the provider default.",
+316:                       provider_id=pid, used_by=used)
+324:        self.emit("credentials_changed", "", provider_id=pid, profile_id=profile_id, change="removed")
+325:        self.add_log("", "info", "provider", "A credential profile for %s was removed." % pid, profile=profile_id)
+343:    def get_credential_status(self, provider_id, agent_id=None):
+344:        pid = self._pid(provider_id)
+351:                return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+355:    def set_credential(self, provider_id, secret, agent_id=None):
+356:        pid = self._pid(provider_id)
+370:    def remove_credential(self, provider_id, agent_id=None):
+371:        pid = self._pid(provider_id)
+387:            return err(ac.ErrorCode.UNSUPPORTED, "The local engine is tested from the local model settings.", provider_id=pid)                                                                                                  
+391:                return err(ac.ErrorCode.NO_KEY, "No key is saved or typed for this provider.", provider_id=pid)
+393:        out = self.svc.router.test_provider(pid, profile if profile and profile != "env" else None, model_id or "", False,
+397:            res = ac.ConnectionTestResult(True, pid, model_id or "", ms, safe(out.get("message") or "The provider accepted the key.", 200), None, ac.Availability.AVAILABLE)                                                    
+407:            self.emit("provider_status_changed", agent_id, status=self._provider_status(pid, agent_id or None))
+408:        self.add_log(agent_id, "info" if res.ok else "warn", "provider", "Connection test for %s: %s." % (pid, "ok" if res.ok else (res.error.code if res.error else "failed")))
+412:    def test_provider_connection(self, provider_id, agent_id=None, model_id=None, candidate_secret=None):
+413:        pid = self._pid(provider_id)
+422:    def test_provider_profile(self, provider_id, model_id=None, profile_id=None, candidate_secret=None):
+423:        return self._run_test(self._pid(provider_id), profile_id, model_id or "", candidate_secret)
+425:    def _provider_status(self, pid: str, agent_id: Optional[str]) -> "ac.ProviderStatus":
+436:        return ac.ProviderStatus(pid, agent_id or "", avail, safe(reason, 200), err_info, time.time() if (t is not None and t.ok) else None,
+440:    def get_provider_status(self, provider_id, agent_id=None):
+441:        pid = self._pid(provider_id)
+447:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+448:        return ok(self._provider_status(pid, agent_id))
+450:    # build_provider_status is used by the event translator
+451:    def build_provider_status(self, provider_id: str, agent_id: Optional[str] = None):
+453:            return self._provider_status(self._pid(provider_id or "local"), agent_id)
+455:            return ac.ProviderStatus(provider_id or "", agent_id or "", ac.Availability.UNKNOWN, "Unknown provider.", None, None, None, False, "", time.time())                                                                 
+
+./core/llm_client.py
+5:Supports two backends — selected via  "llm_provider"  in config/api_keys.json:
+7:  "llm_provider": "ollama"   (default)
+8:        Uses Ollama's native /api/chat endpoint.
+9:        Download: https://ollama.com
+12:  "llm_provider": "openai"
+13:        Uses any OpenAI-compatible server: LM Studio, Jan, LocalAI,
+14:        llama.cpp server, vLLM, etc.
+18:        supports function/tool calls (e.g. Qwen2.5, Llama-3.1, Mistral).
+45:    "llm_model":    "llama3.2",
+46:    "llm_provider": "ollama",   # "ollama" | "openai"
+50:def get_llm_provider() -> str:
+51:    """Returns 'ollama' or 'openai' (covers LM Studio, LocalAI, Jan, etc.)."""
+52:    raw = _load_config().get("llm_provider", "ollama").strip().lower()
+53:    return "openai" if raw in ("openai", "lmstudio", "localai", "jan", "llamacpp") else "ollama"
+63:def ensure_ollama_running(timeout: int = 15) -> bool:
+65:    For Ollama: ping /api/tags; auto-launch 'ollama serve' if not running.
+66:    For OpenAI-compatible providers: just ping /v1/models (server must be started manually).
+70:    provider = get_llm_provider()
+72:    if provider == "openai":
+73:        # OpenAI-compatible servers (LM Studio, LocalAI, etc.) must be started
+79:                print(f"[LLM] OpenAI-compatible server reachable at {url}")
+85:                f"[LLM] Cannot reach OpenAI-compatible server at {url}.\n"
+90:    # -- Ollama --------------------------------------------------------------
+102:    print("[LLM] Ollama not running — launching 'ollama serve'…")
+107:        subprocess.Popen(["ollama", "serve"], **kwargs)
+109:        print("[LLM] 'ollama' command not found. Install Ollama from https://ollama.com")
+112:        print(f"[LLM] Could not launch Ollama: {e}")
+119:            print("[LLM] Ollama started successfully.")
+122:    print("[LLM] Ollama did not respond within the timeout.")
+128:    Pre-load the model AND prime Ollama's KV prefix cache.
+132:    Ollama caches the KV attention state of the prompt prefix across requests.
+133:    If warmup includes the same system prompt that real requests will use, Ollama
+142:    provider   = get_llm_provider()
+143:    print(f"[LLM] Warming up '{model}' ({provider})…")
+150:    if provider == "openai":
+151:        # OpenAI-compatible: just fire a minimal request to ensure the model is loaded.
+160:            resp = requests.post(f"{url}/v1/chat/completions", json=payload, timeout=180)
+162:            print(f"[LLM] '{model}' ready (OpenAI-compatible server).")
+168:    # -- Ollama --------------------------------------------------------------
+174:        # num_gpu:99 ? push ALL transformer layers to GPU (Ollama caps at available)
+175:        # This is safe even without a GPU — Ollama silently ignores if n_gpu_layers=0
+190:    Returns True if the configured model is already pulled in Ollama.
+192:    Always returns True for non-Ollama providers (cannot inspect their model list).
+194:    if get_llm_provider() != "ollama":
+210:                f"WRN: Model '{model}' is not pulled in Ollama.\n"
+212:                f"     Fix: ollama pull {model}"
+216:                log(f"WRN: '{model}' not found — run: ollama pull {model}")
+219:        return True   # Ollama might still be starting up; non-blocking
+223:    """Returns (base_url, model_name)."""
+236:    Non-streaming chat request.  Routes to Ollama or OpenAI-compatible backend.
+242:    provider   = get_llm_provider()
+244:    if provider == "openai":
+245:        endpoint = f"{url}/v1/chat/completions"
+256:            resp = requests.post(endpoint, json=payload, timeout=timeout)
+260:            # OpenAI tool_calls format ? normalise to Ollama-style
+281:            raise RuntimeError(f"OpenAI-compatible LLM call failed: {e}")
+283:    # -- Ollama --------------------------------------------------------------
+284:    endpoint = f"{url}/api/chat"
+296:        resp = requests.post(endpoint, json=payload, timeout=timeout)
+305:        print(f"[LLM] ConnectionError — trying to restart Ollama… ({e})")
+306:        if ensure_ollama_running():
+308:                resp = requests.post(endpoint, json=payload, timeout=timeout)
+319:            f"Cannot connect to Ollama at {url}. "
+320:            "Make sure Ollama is installed and run: ollama serve"
+323:        raise RuntimeError("Ollama request timed out after 120 s.")
+326:        raise RuntimeError(f"Ollama HTTP error: {e.response.status_code}")
+341:    Supports Ollama and OpenAI-compatible local servers.
+344:    provider = get_llm_provider()
+352:    if provider == "openai":
+353:        endpoint = f"{url}/v1/chat/completions"
+362:            resp = requests.post(endpoint, json=payload, timeout=timeout)
+372:                f"Cannot connect to OpenAI-compatible server at {url}."
+375:            raise RuntimeError("OpenAI-compatible request timed out.") from exc
+379:                f"OpenAI-compatible HTTP error: {status}"
+382:    # Original Ollama implementation
+383:    endpoint = f"{url}/api/chat"
+393:        resp = requests.post(endpoint, json=payload, timeout=timeout)
+398:        if ensure_ollama_running():
+400:                resp = requests.post(endpoint, json=payload, timeout=timeout)
+406:            f"Cannot connect to Ollama at {url}. "
+407:            "Make sure Ollama is installed and run: ollama serve"
+413:def _stream_openai(
+419:    Streaming backend for OpenAI-compatible servers (LM Studio, LocalAI, Jan…).
+422:    so the output format is identical to the Ollama backend.
+425:    endpoint   = f"{url}/v1/chat/completions"
+438:        with requests.post(endpoint, json=payload, timeout=timeout, stream=True) as resp:
+518:            f"Cannot reach OpenAI-compatible server at {url}.\n"
+522:        raise RuntimeError("OpenAI-compatible stream timed out.")
+524:        raise RuntimeError(f"OpenAI-compatible HTTP error: {e.response.status_code}")
+526:        raise RuntimeError(f"OpenAI-compatible stream failed: {e}")
+535:    Streaming chat request.  Routes to Ollama or OpenAI-compatible backend.
+544:    provider = get_llm_provider()
+545:    if provider == "openai":
+546:        yield from _stream_openai(messages, tools, timeout)
+550:    endpoint   = f"{url}/api/chat"
+558:        # num_gpu:99 pushes all layers to GPU; num_thread removed (Ollama auto-tunes).
+565:        with requests.post(endpoint, json=payload, timeout=timeout, stream=True) as resp:
+613:        print(f"[LLM] Stream ConnectionError — trying to restart Ollama… ({e})")
+614:        if ensure_ollama_running():
+618:            f"Cannot connect to Ollama at {url}. "
+619:            "Make sure Ollama is installed and run: ollama serve"
+622:        raise RuntimeError("Ollama stream timed out.")
+624:        raise RuntimeError(f"Ollama HTTP error: {e.response.status_code}")
+
+./backups/provider_upgrade_20261215/nightfall/providers/http.py
+5:* https is required except for loopback hosts (local OpenAI-compatible servers, tests);
+22:from .base import ProviderError
+28:def check_url(url: str, provider: str = "") -> str:
+32:    raise ProviderError("request", "refusing to send credentials over a non-HTTPS URL (%s)" % redact(url.split("?")[0]), provider)
+51:                 provider: str = "", cancel: Optional[threading.Event] = None, opener=None,
+54:    (the provider classifies them); transport problems raise ProviderError(network|timeout|ssl|cancelled)."""
+55:    check_url(url, provider)
+93:            raise ProviderError("cancelled", "the request was cancelled", provider)
+95:            raise ProviderError("timeout", "no answer within %d seconds" % int(timeout), provider)
+99:        if isinstance(exc, ProviderError):
+102:            raise ProviderError("ssl", SSL_HINT, provider)
+104:            raise ProviderError("timeout", "the connection timed out", provider)
+106:            raise ProviderError("network", "cannot reach the server (no internet connection or DNS problem)", provider)                                                                                                         
+107:        raise ProviderError("network", "network error (%s: %s)" % (type(reason).__name__, redact(str(reason))[:120]), provider)
+110:        raise ProviderError("bad_response", "the reply was unexpectedly large", provider)
+
+./backups/provider_upgrade_20261215/nightfall/providers/gemini.py
+16:from .base import ChatRequest, ChatResponse, Provider, ProviderError, _json_or_none, classify_http
+23:class GeminiProvider(Provider):
+29:    def __init__(self, base_url: str = "https://generativelanguage.googleapis.com/v1beta", opener=None):
+30:        self.base_url = base_url.rstrip("/")
+43:            raise ProviderError("held", holds.hold_reason(self.id), self.id)
+45:            raise ProviderError("no_key", "no Gemini API key is set", self.id)
+48:            url = self.base_url + "/models?pageSize=100" + (("&pageToken=" + token) if token else "")
+54:                raise ProviderError("bad_response", "the model list had an unexpected shape", self.id)
+71:            raise ProviderError("held", holds.hold_reason(self.id), self.id)
+73:            raise ProviderError("no_key", "no Gemini API key is set", self.id)
+80:            raise ProviderError("request", "there is no user message to send", self.id)
+88:        status, hdr, raw = request_json("POST", "%s/%s:generateContent" % (self.base_url, self._model_path(model)),
+94:            raise ProviderError("bad_response", "the reply was not valid JSON", self.id)
+97:            raise ProviderError("blocked", "Gemini blocked this request (%s)" % str(fb["blockReason"])[:40], self.id)
+100:            raise ProviderError("empty", "Gemini returned no answer", self.id)
+106:                raise ProviderError("blocked", "Gemini declined to answer (%s)" % reason, self.id)
+107:            raise ProviderError("empty", "Gemini returned an empty answer%s" % ((" (%s)" % reason) if reason else ""), self.id)
+112:            raise ProviderError("held", holds.hold_reason(self.id), self.id)
+116:            raise ProviderError("model", "the key works but the model '%s' is not available to it" % model, self.id)
+
+./backups/provider_upgrade_20261215/nightfall/providers/openai.py
+2:"""OpenAI (and OpenAI-compatible servers) through Chat Completions.
+4:Verified against the official reference on 2026-10-30: ``POST /v1/chat/completions`` is still supported (OpenAI
+8:provider config sets ``send_temperature``.
+17:from .base import ChatRequest, ChatResponse, Provider, ProviderError, _json_or_none, classify_http
+23:class OpenAIProvider(Provider):
+24:    id = "openai"
+25:    display_name = "OpenAI"
+29:    def __init__(self, base_url: str = "https://api.openai.com/v1", send_temperature: bool = False, opener=None,
+30:                 requires_key: bool = True, provider_id: str = "openai", display_name: str = "OpenAI"):
+31:        self.base_url = base_url.rstrip("/")
+35:        self.id = provider_id
+46:            raise ProviderError("no_key", "no %s API key is set" % self.display_name, self.id)
+47:        status, hdr, raw = request_json("GET", self.base_url + "/models", self._headers(key), None, timeout, self.id,
+53:            raise ProviderError("bad_response", "the model list had an unexpected shape", self.id)
+60:            raise ProviderError("no_key", "no %s API key is set" % self.display_name, self.id)
+62:            raise ProviderError("model", "no %s model is selected" % self.display_name, self.id)
+71:        status, hdr, raw = request_json("POST", self.base_url + "/chat/completions", self._headers(key), body,
+77:            raise ProviderError("bad_response", "the reply was not valid JSON", self.id)
+80:            raise ProviderError("empty", "%s returned no answer" % self.display_name, self.id)
+90:                raise ProviderError("blocked", "%s declined to answer (%s)" % (self.display_name,
+92:            raise ProviderError("empty", "%s returned an empty answer%s" % (
+101:            raise ProviderError("model", "the key works but the model '%s' is not in this account's model list" % model, self.id)
+
+./backups/provider_upgrade_20261215/nightfall/providers/anthropic.py
+8:that send them get a 400), so this provider never sends sampling parameters. The version header is configurable
+16:from .base import ChatRequest, ChatResponse, Provider, ProviderError, _json_or_none, classify_http, normalize_alternating
+22:class AnthropicProvider(Provider):
+27:    def __init__(self, base_url: str = "https://api.anthropic.com", api_version: str = DEFAULT_VERSION, opener=None):
+28:        self.base_url = base_url.rstrip("/")
+37:            raise ProviderError("no_key", "no Anthropic API key is set", self.id)
+40:            url = self.base_url + "/v1/models?limit=100" + (("&after_id=" + after) if after else "")
+46:                raise ProviderError("bad_response", "the model list had an unexpected shape", self.id)
+59:            raise ProviderError("no_key", "no Anthropic API key is set", self.id)
+61:            raise ProviderError("model", "no Claude model is selected", self.id)
+64:            raise ProviderError("request", "there is no user message to send", self.id)
+70:        status, hdr, raw = request_json("POST", self.base_url + "/v1/messages", self._headers(key), body, req.timeout,
+76:            raise ProviderError("bad_response", "the reply had an unexpected shape", self.id)
+82:                raise ProviderError("blocked", "Claude declined to answer", self.id)
+83:            raise ProviderError("empty", "Claude returned an empty answer%s" % ((" (stop_reason=%s)" % stop) if stop else ""), self.id)
+91:            raise ProviderError("model", "the key works but the model '%s' is not available to it" % model, self.id)
+
+./core/local_engine.py
+1:"""Local LLM engine: runs llama.cpp (llama-cli) against a GGUF model.
+3:The model is an implementation detail: nothing here is specific to Qwen except
+11:    folders (llama/, models/) -> PATH;
+12:  * stdin is closed (DEVNULL) so a conversation-mode llama-cli can never wait for
+15:    shutdown never leaves an orphaned llama-cli.exe;
+18:  * stray llama.cpp markers ("[end of text]") are stripped from the output.
+44:    """llama.cpp or the model file could not be found."""
+52:    """llama.cpp exited with an error."""
+76:def _discover_llama() -> str:
+78:    names = ["llama-cli.exe", "llama-cli", "main.exe", "main"]
+79:    folders = [base / "llama", base / "llama" / "bin", base / "llama.cpp" / "build" / "bin", base / "bin"]
+95:    for folder in (base / "models", base / "llama" / "models"):
+101:        if "qwen" in p.name.lower():
+106:_OVERRIDABLE = ("llama_path", "model_path", "threads", "context", "timeout", "max_tokens", "chat_max_tokens",
+107:                "chat_template", "no_conversation_flag", "extra_llama_args", "prompt_transport")
+121:    llama = _norm_path(ov.get("llama_path") or os.environ.get("LILY_LLAMA_PATH")
+122:                       or os.environ.get("LILY_LLAMA") or s.get("llama_path"))
+125:    if not llama or not os.path.isfile(llama):
+126:        llama = _discover_llama() or llama
+139:    extra = s.get("extra_llama_args") or []
+143:        "llama_path": llama,
+152:        "extra_llama_args": [str(a) for a in extra],
+159:    return bool(s["llama_path"]) and os.path.isfile(s["llama_path"]) \
+173:    """Remove reasoning blocks written by thinking models (Qwen3 family): closed <think>...</think> blocks and
+224:        exe = s["llama_path"]
+237:        cmd += list(s["extra_llama_args"])
+304:        if not (s["llama_path"] and os.path.isfile(s["llama_path"])):
+305:            raise EngineNotConfigured("llama.cpp was not found (set llama_path in config/local_settings.json "
+306:                                      "or place llama-cli.exe in the 'llama' folder)")
+312:        cwd = None if s["llama_path"].lower().endswith(".py") else (os.path.dirname(s["llama_path"]) or None)
+333:                    if rc != 0 and "llama-completion" in err:
+334:                        # newer llama.cpp: llama-cli no longer does one-shot completion
+335:                        raise EngineCrash("llama.cpp exited with code %s (%s)%s"
+340:                        self._nocnv_supported = False      # older llama-cli: retry once without the flag
+348:                        raise EngineCrash("llama.cpp exited with code %s (%s)%s"
+353:                    raise EngineCrash("llama.cpp rejected its arguments: %s" % last[1].strip()[:300])
+369:    """Decide how the prompt reaches llama.cpp.
+399:    """Actionable hint for a failed llama.cpp run ('' when nothing specific is recognised)."""
+405:        hints.append("this llama.cpp build does not know the model architecture '%s' - the model is newer than "
+406:                     "the program; update llama.cpp (note: very recent builds may not support Windows 7)" % m.group(1))
+407:    if "llama-completion" in low:
+408:        hints.append("this llama.cpp build removed one-shot mode from llama-cli; point llama_path at "
+409:                     "llama-completion(.exe) from the same download")
+429:        hints.append("illegal CPU instruction: use a llama.cpp build compiled for this CPU (no AVX512/AVX2 if unsupported)")
+467:        "llama_path": s["llama_path"],
+468:        "llama_found": bool(s["llama_path"]) and os.path.isfile(s["llama_path"]),
+
+./backups/provider_upgrade_20261215/nightfall/providers/local.py
+2:"""The shared local Qwen/llama.cpp brain as a provider (no credentials, no network)."""
+10:from .base import ChatRequest, ChatResponse, Provider, ProviderError
+13:class LocalProvider(Provider):
+15:    display_name = "Local model (llama.cpp)"
+37:            raise ProviderError("model", str(exc), self.id)
+48:            raise ProviderError("busy", str(exc), self.id)
+50:            raise ProviderError("cancelled", str(exc), self.id)
+55:            raise ProviderError(kind, str(exc), self.id)
+58:            raise ProviderError("empty", "the local model produced no text", self.id)
+
+./backups/provider_upgrade_20261215/nightfall/providers/__init__.py
+1:"""Provider implementations (standard library only)."""
+
+./core/audio_devices.py
+20:    milliseconds on a Windows machine with many endpoints. Mark LV learned this
+40:# Which host API each direction settled on, so resolve() opens the same endpoint
+92:    # PulseAudio/PipeWire present one clean endpoint per device; raw ALSA
+181:    on the endpoint called 'Realtek HD Audio 2nd output (Re'."""
+215:    endpoint that then failed to open with "The specified format is not
+240:# Aliases for "the default device" and internal routing endpoints. Matched
+356:    the user chose from the WASAPI list resolves to the WASAPI endpoint. Without
+359:    a different endpoint than the one on screen."""
+388:        # endpoint that was listed must be the endpoint that gets opened, or the
+401:        # can be longer than the name of the endpoint it actually opens.
+
+./backups/provider_upgrade_20261215/nightfall/providers/base.py
+2:"""Provider abstraction: request/response types, the error taxonomy and HTTP-status classification."""
+16:class ProviderError(Exception):
+17:    """A provider failure. str(error) is safe to show: it is redacted and never contains a credential."""
+19:    def __init__(self, kind: str, message: str, provider: str = "", status: Optional[int] = None,
+24:        self.provider = provider
+42:    def __init__(self, text: str, provider: str, model: str, usage: Optional[Dict[str, Any]] = None,
+44:        self.text, self.provider, self.model = text, provider, model
+50:class Provider(object):
+101:def classify_http(status: int, raw: str, headers: Dict[str, str], provider: str, model: str = "") -> ProviderError:
+102:    """Map an HTTP error to a ProviderError kind. Heuristic on the message text where the status alone is ambiguous
+119:    label = provider or "the provider"
+124:        return ProviderError("auth", "%s rejected the credentials. Check the API key%s." % (label, suffix), provider, status)                                                                                                   
+127:            return ProviderError("quota", "%s refused the request because of billing or quota%s." % (label, suffix), provider, status)
+128:        return ProviderError("auth", "%s says this key is not allowed to do that%s." % (label, suffix), provider, status)                                                                                                       
+130:        return ProviderError("quota", "%s reports no remaining credit or billing problem%s." % (label, suffix), provider, status)
+133:        return ProviderError("model", "%s does not know the model '%s'%s." % (label, model, suffix), provider, status)
+136:            return ProviderError("quota", "%s says the quota or credit is used up%s." % (label, suffix), provider, status, retry)                                                                                               
+138:            return ProviderError("quota", "%s says the daily quota is used up%s." % (label, suffix), provider, status, retry)
+139:        return ProviderError("rate_limit", "%s is rate limiting requests; wait and retry%s." % (label, suffix), provider, status, retry)
+141:        return ProviderError("timeout", "%s timed out on its side (HTTP %d)." % (label, status), provider, status)
+143:        return ProviderError("server", "%s had a server problem or is overloaded (HTTP %d)%s." % (label, status, suffix),
+144:                             provider, status, retry)
+145:    return ProviderError("request", "%s rejected the request (HTTP %d)%s." % (label, status, suffix), provider, status)
+
+./backups/provider_upgrade_20261215/nightfall/provider_registry.py
+1:"""Provider registry: the GUI's twelve catalog ids plus the local engine, with HONEST integration facts.
+5:appear READY. No model id is hard-coded anywhere: models come from the provider's own list endpoint (needs a key).
+14:# (provider_id, label) in the GUI catalog order. Ids are the GUI's exact ids (provider_catalog.CATALOG).
+18:    ("vercel_ai_gateway", "Vercel AI Gateway"), ("huggingface", "Hugging Face Inference Providers"),
+19:    ("openai", "OpenAI"), ("anthropic", "Anthropic Claude"),
+23:NOT_INTEGRATED_NOTE = ("No adapter in this backend yet. Many providers offer an OpenAI-compatible endpoint, but the "
+24:                       "endpoint, authentication and model listing have not been verified or tested, so this provider "                                                                                                          
+30:class ProviderRegistry(object):
+35:        prov = self.router.providers.get(pid)
+42:        return {"provider_id": pid, "label": label, "kind": "llm", "needs_credential": True,
+49:        return {"provider_id": "local", "label": "Local Qwen (llama.cpp)", "kind": "llm", "needs_credential": False,
+50:                "supports_model_listing": True, "integrated": "local" in self.router.providers,
+53:                "notes": "Selected through LOCAL mode, not through the API provider carousel."}
+59:        for pid, prov in self.router.providers.items():          # a backend provider outside the catalog is still listed
+67:            if row["provider_id"] == pid:
+69:        raise NotFound("unknown provider %r" % pid)
+
+./mission_control_ui.py
+176:            self.model.setText("provider / model: -")
+189:        prov = st.provider_label or st.provider_id or "-"
+303:        from provider_settings_ui import ProvidersPage
+340:        self.providers = ProvidersPage(self.bridge)
+345:                                   ("history", "MEMORY & HISTORY", self.history), ("providers", "PROVIDERS", self.providers),
+
+./backups/provider_upgrade_20261215/nightfall/router.py
+2:"""Per-agent provider routing.
+4:Modes (agent["provider"]["mode"]):
+5:  strict - ONLY the primary provider. Any failure is returned to the caller; nothing else is ever tried.
+9:A circuit breaker skips a provider that keeps failing with transport/server errors, in auto mode only.
+20:from .providers.base import ChatRequest, ChatResponse, ProviderError
+29:    def __init__(self, error: ProviderError, attempts: List[Dict[str, Any]]):
+42:        self.provider = response.provider
+46:class ProviderRouter(object):
+47:    def __init__(self, providers: Dict[str, Any], credentials, telemetry_path: Optional[str] = None,
+50:        self.providers = dict(providers)
+59:        self._tel = {"schema": 1, "providers": {}, "fallbacks": 0, "since": now_iso()}
+62:            if status in ("ok", "restored") and isinstance(data.get("providers"), dict):
+66:    def provider(self, pid: str):
+67:        p = self.providers.get(pid)
+69:            raise NotFound("unknown provider %r" % pid)
+73:        return self._tel["providers"].setdefault(pid, {"ok": 0, "failed": 0, "errors": {}, "last_error": "",
+113:                   "providers": {k: dict(v) for k, v in self._tel["providers"].items()}}
+114:            for pid in out["providers"]:
+115:                out["providers"][pid]["breaker_open"] = self.breaker_open(pid)
+120:            self._tel = {"schema": 1, "providers": {}, "fallbacks": 0, "since": now_iso()}
+126:        pol = agent.get("provider") or {}
+131:        primary = pol.get("primary") or {"provider": "local", "model": local_model}
+132:        steps = [(primary["provider"], primary.get("model") or "")]
+133:        if primary["provider"] == "local" and not primary.get("model"):
+137:                steps.append((fb["provider"], fb.get("model") or ""))
+151:        pol = agent.get("provider") or {}
+156:        last = None    # type: Optional[ProviderError]
+159:                prov = self.provider(pid)
+161:                last = ProviderError("not_configured", str(exc), pid)
+162:                attempts.append({"provider": pid, "model": model, "ok": False, "kind": "not_configured"})
+167:                last = ProviderError("held", holds.hold_reason(pid), pid)
+168:                attempts.append({"provider": pid, "model": model, "ok": False, "kind": "held"})
+173:                attempts.append({"provider": pid, "model": model, "ok": False, "kind": "skipped_breaker"})
+178:                    raise ProviderError("cancelled", "cancelled", pid)
+191:                attempts.append({"provider": pid, "model": resp.model, "ok": True, "ms": ms})
+197:            except ProviderError as exc:
+200:                attempts.append({"provider": pid, "model": model, "ok": False, "kind": exc.kind,
+208:                    self._publish("chat.provider_fallback", agent.get("id"), request_id,
+211:            last = ProviderError("not_configured", "no provider is available for this agent", "")
+214:    def test_provider(self, pid: str, agent_ref: Optional[str] = None, model: str = "", deep: bool = False,
+220:            prov = self.provider(pid)
+229:                    raise ProviderError("no_key", "no API key is set for %s" % prov.display_name, pid)
+232:        except ProviderError as exc:
+241:            prov = self.provider(pid)
+246:        except ProviderError as exc:
+
+./lily_gui.py
+93:            self.ui.write_log("SYS: Gemini is on deployment hold; supported online providers are managed per agent in Mission Control.")
+
+./backups/provider_upgrade_20261215/nightfall/secrets_store.py
+1:"""Credential vault. Secrets are write-only for the GUI: nothing outside the provider layer ever gets a secret back,
+9:    only provider id, profile id, label, last four characters and timestamps.
+11:  * Providers under a deployment hold (``holds.py``, currently Gemini) are neither read nor written: ``set``
+32:    "openai": ("OPENAI_API_KEY",), "anthropic": ("ANTHROPIC_API_KEY",),
+132:    """"openai" -> ("openai", "default"); "openai:work" -> ("openai", "work")."""
+133:    provider, _, profile = str(ref).partition(":")
+134:    return provider, profile or DEFAULT_PROFILE
+137:def make_ref(provider: str, profile_id: Optional[str]) -> str:
+138:    return provider if not profile_id or profile_id == DEFAULT_PROFILE else "%s:%s" % (provider, profile_id)
+204:    def _env_secret(self, provider: str) -> str:
+205:        for name in ENV_VARS.get(provider, ()) + ("NIGHTFALL_KEY_%s" % provider.upper(),):
+226:            provider, profile = split_ref(ref)
+228:            return {"provider_id": provider, "profile_id": profile, "label": profile,
+236:        provider, profile = split_ref(ref)
+237:        holds.ensure_not_held(provider)
+252:                "provider_id": provider, "profile_id": profile,
+267:        return self.status(provider, None if profile == DEFAULT_PROFILE else profile)
+281:    # -- read side (providers only) ------------------------------------------------------------------------------
+282:    def resolve(self, provider: str, agent_ref: Optional[str] = None) -> Tuple[str, str]:
+283:        """(secret, source). Order: environment > profile ref > provider default > legacy Gemini file.
+284:        A held provider returns ("", "") without touching the environment or any file."""
+285:        if holds.is_held(provider):
+287:        env = self._env_secret(provider)
+293:                s = self._peek("%s:%s" % (provider, agent_ref))
+296:            s = self._peek(provider)
+299:        if provider == "gemini":
+306:    def status(self, provider: str, agent_ref: Optional[str] = None) -> Dict[str, Any]:
+307:        held = holds.hold_reason(provider)
+309:            return {"provider": provider, "configured": False, "masked": "", "source": "hold", "storage": "none",
+311:        secret, source = self.resolve(provider, agent_ref)
+312:        out = {"provider": provider, "configured": bool(secret), "masked": mask(secret) if secret else "",
+325:    def profiles(self, provider: str) -> List[Dict[str, Any]]:
+326:        """Metadata of the stored profiles of one provider (never a secret), plus an environment override entry."""
+327:        if holds.is_held(provider):
+330:        env = self._env_secret(provider)
+333:            out.append({"profile_id": "env", "provider_id": provider, "label": "Environment variable",
+339:                if p != provider:
+342:                out.append({"profile_id": prof, "provider_id": provider, "label": m.get("label") or prof,
+347:    def has_profile(self, provider: str, profile_id: str) -> bool:
+349:            return make_ref(provider, profile_id) in self._data["items"]
+351:    def remove_profile(self, provider: str, profile_id: str) -> bool:
+352:        if holds.is_held(provider):
+356:        return self.clear(make_ref(provider, profile_id))
+
+./gui_demo_backend.py
+8:directory), because those cost nothing.  Everything else (agents, tasks, conversations, provider answers,
+46:        self._ai = dict((a, ac.AIConfig(agent_id=a, mode="local", provider_id="local", model_id="demo-local",
+49:        self._creds = {}                       # (provider, agent or "") -> last4
+50:        self._profiles = {}                    # provider -> [CredentialProfile]   (DEMO: only the last 4 characters are kept)
+51:        self._profile_mode = {}                # (provider, profile_id) -> "ok" | "quota" | "bad" | "offline"  (demo error simulation)
+53:        self.call_log = []                     # (method, provider_id): lets tests prove the GUI never touched a held provider
+54:        self._status_over = {}                 # provider -> ProviderStatus
+55:        self._models = [ac.LocalModelInfo("m1", "Qwen demo (fictional path)", "C:\\demo\\models\\qwen-demo.gguf",
+132:        caps["tts.online"] = FeatureStatus(FeatureState.UNAVAILABLE, "no online voice provider is wired (demo)")
+150:        return AgentStatus(a, ident.display_name, state, "", self._ai[a].provider_id, self._ai[a].provider_id.title(),
+223:    # -- providers -----------------------------------------------------------------------------
+228:                       ("huggingface", "Hugging Face Inference Providers"))
+230:    def _rec(self, method, provider=""):
+231:        self.call_log.append((method, provider))
+233:    def _provider_infos(self):
+234:        out = [ac.ProviderInfo("local", "Local Qwen (llama.cpp)", "llm", False, False, "", False, Availability.AVAILABLE),
+235:               ac.ProviderInfo("gemini", "Google Gemini \u2014 Google AI Studio (demo entry)", "llm", True, True, "", False,
+237:        for pid, label in (("openai", "OpenAI (demo entry)"), ("anthropic", "Anthropic Claude (demo entry)")):
+238:            out.append(ac.ProviderInfo(pid, label, "llm", True, True, "", False, self._avail(pid), "", True, "", True, "", "demo-a"))
+240:            out.append(ac.ProviderInfo(pid, label + " (demo entry)", "llm", True, False, "", False, Availability.UNKNOWN, "", True, "",
+244:    def list_providers(self, kind="llm"):
+246:            return self._ok([ac.ProviderInfo("system", "System voices (demo)", "tts", False, False),
+247:                             ac.ProviderInfo("elevenlabs", "ElevenLabs (demo entry)", "tts", True, False, "", False,
+249:        return self._ok(self._provider_infos())
+251:    def get_provider_details(self, provider_id):
+252:        self._rec("get_provider_details", provider_id)
+253:        info = next((i for i in self._provider_infos() if i.provider_id == provider_id), None)
+254:        return self._ok(info) if info else self._fail(ErrorCode.NOT_FOUND, "Unknown provider.")
+256:    def _avail(self, provider):
+257:        st = self._status_over.get(provider)
+260:        return Availability.UNKNOWN if any(k[0] == provider for k in self._creds) else Availability.NOT_CONFIGURED
+262:    def list_models(self, provider_id, refresh=False):
+263:        if provider_id == "local":
+265:        if provider_id in ("gemini", "openai", "anthropic"):
+266:            return self._ok([ac.ModelInfo("demo-a", "Demo model A (fictional)", provider_id, 8192),
+267:                             ac.ModelInfo("demo-b-" + provider_id, "Demo model B for %s (fictional)" % provider_id, provider_id, 32768)])                                                                                       
+268:        if any(provider_id == pid for pid, _l in self._NOT_INTEGRATED):
+269:            return self._fail(ErrorCode.UNAVAILABLE, "No working backend adapter for this provider.")
+270:        return self._fail(ErrorCode.NOT_FOUND, "Unknown provider.")
+280:        if config.mode in ("api", "auto") and config.provider_id == "local":
+281:            return self._fail(ErrorCode.INVALID_ARGUMENT, "Pick an API provider for API or AUTO mode.")
+286:        self._add_log(agent_id, "info", "model_switch", "AI config: %s %s/%s" % (cfg.mode, cfg.provider_id, cfg.model_id))
+289:    def _cred(self, provider, agent):
+290:        last4 = self._creds.get((provider, agent or ""))
+292:            last4g = self._creds.get((provider, ""))
+294:                return ac.CredentialStatus(provider, agent, "set", "file", "****" + last4g, "global", "Using the global credential.")
+296:            return ac.CredentialStatus(provider, agent or "", "not_set", "none", "", "agent" if agent else "global")
+297:        return ac.CredentialStatus(provider, agent or "", "set", "file", "****" + last4, "agent" if agent else "global")
+299:    def get_credential_status(self, provider_id, agent_id=None):
+300:        self._rec("get_credential_status", provider_id)
+301:        return self._ok(self._cred(provider_id, agent_id))
+303:    def set_credential(self, provider_id, secret, agent_id=None):
+304:        self._rec("set_credential", provider_id)
+307:        self._creds[(provider_id, agent_id or "")] = secret[-4:]
+308:        self._status_over.pop(provider_id, None)
+309:        self._add_log(agent_id, "info", "provider", "Credential saved for %s." % provider_id)
+310:        return self._ok(self._cred(provider_id, agent_id))
+312:    def remove_credential(self, provider_id, agent_id=None):
+313:        self._rec("remove_credential", provider_id)
+314:        self._creds.pop((provider_id, agent_id or ""), None)
+315:        self._add_log(agent_id, "info", "provider", "Credential removed for %s." % provider_id)
+316:        return self._ok(self._cred(provider_id, agent_id))
+318:    def test_provider_connection(self, provider_id, agent_id=None, model_id=None, candidate_secret=None):
+319:        self._rec("test_provider_connection", provider_id)
+320:        if provider_id == "local":
+323:        if not secret and self._cred(provider_id, agent_id).state != "set":
+324:            return self._fail(ErrorCode.NO_KEY, "No key is set for this provider.", provider_id=provider_id)
+330:            err = ac.ErrorInfo(code, "Simulated %s error (demo)." % code, "", code == ErrorCode.NETWORK, provider_id)                                                                                                           
+331:            self._status_over[provider_id] = ac.ProviderStatus(provider_id, agent_id or "", avail, err.message, err,
+334:            return self._ok(ac.ConnectionTestResult(False, provider_id, model_id or "", None, err.message, err, avail))
+335:        self._status_over[provider_id] = ac.ProviderStatus(provider_id, agent_id or "", Availability.AVAILABLE, "Simulated OK",
+337:        return self._ok(ac.ConnectionTestResult(True, provider_id, model_id or "", 120, "Simulated success (demo, no network was used).", None, Availability.AVAILABLE))
+339:    def get_provider_status(self, provider_id, agent_id=None):
+340:        st = self._status_over.get(provider_id)
+343:        av = Availability.AVAILABLE if provider_id == "local" else self._avail(provider_id)
+344:        return self._ok(ac.ProviderStatus(provider_id, agent_id or "", av, "", checked_at=time.time()))
+353:    def _profile_users(self, provider_id, profile_id):
+354:        return [a for a, c in self._ai.items() if c.credential_profile_id == profile_id and c.provider_id == provider_id]                                                                                                       
+356:    def list_credential_profiles(self, provider_id):
+357:        self._rec("list_credential_profiles", provider_id)
+358:        if provider_id == "gemini":
+359:            return self._fail(ErrorCode.UNAVAILABLE, "Provider on hold (demo backend mirrors the deployment hold).")
+360:        rows = self._profiles.get(provider_id, [])
+362:            p.used_by_agents = self._profile_users(provider_id, p.profile_id)
+365:    def save_credential_profile(self, provider_id, secret, profile_id=None, label=""):
+366:        self._rec("save_credential_profile", provider_id)
+367:        if provider_id == "gemini":
+368:            return self._fail(ErrorCode.UNAVAILABLE, "Provider on hold (demo backend mirrors the deployment hold).")
+373:        rows = self._profiles.setdefault(provider_id, [])
+379:            prof = ac.CredentialProfile(self._id("cp"), provider_id, label or "default", "set", "vault", "", now, now)
+384:        self._profile_mode[(provider_id, prof.profile_id)] = mode
+385:        self.emit("credentials_changed", "", provider_id=provider_id)
+388:    def remove_credential_profile(self, provider_id, profile_id, force=False):
+389:        self._rec("remove_credential_profile", provider_id)
+390:        rows = self._profiles.get(provider_id, [])
+394:        used = self._profile_users(provider_id, profile_id)
+400:        self.emit("credentials_changed", "", provider_id=provider_id)
+403:    def test_provider_profile(self, provider_id, model_id=None, profile_id=None, candidate_secret=None):
+404:        self._rec("test_provider_profile", provider_id)
+405:        if provider_id == "gemini":
+406:            return self._fail(ErrorCode.UNAVAILABLE, "Provider on hold (demo backend mirrors the deployment hold).")
+407:        if any(provider_id == pid for pid, _l in self._NOT_INTEGRATED):
+408:            return self._fail(ErrorCode.UNAVAILABLE, "No working backend adapter for this provider.")
+413:        elif profile_id and (provider_id, profile_id) in self._profile_mode:
+414:            mode = self._profile_mode[(provider_id, profile_id)]
+416:            return self._fail(ErrorCode.NO_KEY, "No key is saved or typed for this provider.", provider_id=provider_id)                                                                                                         
+419:            return self._ok(ac.ConnectionTestResult(True, provider_id, model_id or "", 90, "Simulated success (demo, no network was used).", None, Availability.AVAILABLE))
+422:        err = ac.ErrorInfo(code, "Simulated %s error (demo)." % code, "", mode == "offline", provider_id)
+423:        return self._ok(ac.ConnectionTestResult(False, provider_id, model_id or "", None, err.message, err, avail))
+425:    def validate_model_id(self, provider_id, model_id, profile_id=None):
+426:        self._rec("validate_model_id", provider_id)
+427:        known = [m.model_id for m in (self.list_models(provider_id).data or [])]
+440:        return ac.LocalBrainSettings("C:\\demo\\llama\\llama-cli.exe", False, "Demo path: not a real runtime.", list(self._models), d,
+594:        sysv = ac.TTSProviderInfo("system", "System voices (demo)", "system", "available", "",
+596:                                  [ac.ProviderOption("rate", "Speech rate", "int", 80, 300, 5, [], 175)])
+597:        online = ac.TTSProviderInfo("elevenlabs", "ElevenLabs (demo entry)", "online", "unavailable",
+598:                                    "No online voice provider is connected in the demo.", [], [], False)
+605:    def set_voice_config(self, agent_id, enabled=None, provider_id=None, voice_id=None, options=None):
+610:        if provider_id not in (None, "system"):
+611:            return self._fail(ErrorCode.UNAVAILABLE, "That voice provider is not available in the demo.")
+
+./backups/provider_upgrade_20261215/provider_catalog.py
+1:"""Provider DISPLAY catalog for the universal provider selector (Qt-free).
+3:IMPORTANT: being listed here does NOT mean a provider works.  This catalog only supplies names, logo keys and
+4:decorative accents for the twelve external providers.  Availability, models, credentials and test results come from
+5:the backend adapter (``agent_contract``).  A catalog provider the backend does not list is shown as NOT YET
+6:INTEGRATED; a backend provider that is not in this catalog is appended (expandable) with a fallback logo.
+8:Nothing here claims prices, quotas, plans or model names.  Local Qwen is not an API provider: it is LOCAL mode.
+17:ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "provider_assets")
+20:CatalogEntry = namedtuple("CatalogEntry", "provider_id display_name subtitle monogram accent")
+28:    CatalogEntry("openrouter", "OpenRouter", "Multi-provider router", "OR", "#7c8cff"),
+30:    CatalogEntry("nvidia_nim", "NVIDIA NIM", "NVIDIA NIM endpoints", "NV", "#76d13a"),
+33:    CatalogEntry("huggingface", "Hugging Face Inference Providers", "Inference Providers", "HF", "#ffd23f"),
+34:    CatalogEntry("openai", "OpenAI", "OpenAI API", "AI", "#40c8a8"),
+37:CATALOG_IDS = tuple(c.provider_id for c in CATALOG)
+47:    "claude": "anthropic", "anthropic_claude": "anthropic", "open_ai": "openai",
+50:# Deployment holds decided by the project owner (NOT by the backend).  A held provider is shown but cannot be
+58:def canonical_id(provider_id):
+59:    pid = str(provider_id or "").strip().lower()
+63:def hold_reason(provider_id, info=None):
+64:    """Reason text when the provider is on hold (GUI deployment hold or a backend ``activation_hold``), else ''."""
+65:    reason = DEPLOYMENT_HOLDS.get(canonical_id(provider_id), "")
+71:def find_logo_path(provider_id):
+72:    """Path of a bundled logo file ``provider_assets/<id>.png|svg`` or '' (never touches the network)."""
+74:        path = os.path.join(ASSET_DIR, canonical_id(provider_id) + ext)
+80:class ProviderEntry(object):
+83:    def __init__(self, provider_id, display_name, subtitle, monogram, accent, in_catalog, info, connected):
+84:        self.provider_id = provider_id            # id the BACKEND uses for calls (not the alias)
+85:        self.canonical = canonical_id(provider_id)
+91:        self.info = info                          # agent_contract.ProviderInfo or None
+93:        self.hold = hold_reason(provider_id, info)
+106:        """May the GUI offer key entry / save / test / selection for this provider?"""
+119:    """Merge the catalog with ``ProviderInfo`` objects from ``list_providers`` -> List[ProviderEntry].
+121:    * all twelve catalog providers are always present, in catalog order;
+122:    * a catalog provider the backend does not list is not_integrated (or not_connected without a backend);
+123:    * backend providers outside the catalog are appended (fallback logo); the local engine is never listed here.
+127:        if info.kind != "llm" or canonical_id(info.provider_id) == "local":
+129:        by_canon.setdefault(canonical_id(info.provider_id), info)
+132:        info = by_canon.pop(c.provider_id, None)
+133:        pid = info.provider_id if info is not None else c.provider_id
+134:        entries.append(ProviderEntry(pid, c.display_name, c.subtitle, c.monogram, c.accent, True, info, connected))
+137:        entries.append(ProviderEntry(info.provider_id, label, info.notes or "Backend-provided provider",
+155:        return "KEY: not available (provider on hold)", "warn"
+157:        return "KEY: unavailable until the backend integrates this provider", "dim"
+167:        return "KEY: saved %s but REJECTED by the provider" % profile.masked, "err"
+
+./lily_ai_mode_ui.py
+1:"""Legacy LOCAL/API/AUTO mode controls, integrated with the Contract 1.1 provider selector.
+4:supported online providers are selected per agent in Mission Control. No Gemini key-entry,
+19:    ai_router.MODE_LOCAL: "local Qwen model, works offline with no API key.",
+20:    ai_router.MODE_API: "unavailable: Gemini is on deployment hold. Use Mission Control to choose a supported provider per agent.",                                                                                              
+21:    ai_router.MODE_AUTO: "Gemini is held; AUTO uses the local Qwen model.",
+24:    ai_router.MODE_LOCAL: "Use the local Qwen model. No internet or API key needed.",
+25:    ai_router.MODE_API: "Disabled: Gemini is on deployment hold. Choose a supported provider in Mission Control.",
+26:    ai_router.MODE_AUTO: "Gemini is on hold; AUTO stays on the local Qwen model.",
+52:        return "LOCAL: Qwen on this PC, offline", False
+56:        return "AUTO: Gemini is held — using local Qwen", True
+59:        return ("API: provider configured" if has_key else "API: no provider credential"), not has_key
+60:    return ("AUTO: online provider, else local Qwen" if has_key else "AUTO: no credential — using local Qwen"), not has_key
+64:    """Local legacy mode controls plus a provider selector for the agent backend."""
+94:        key_btn = QPushButton("CHOOSE API PROVIDER")
+99:        key_btn.setToolTip("Choose an integrated online AI provider, model and credential profile per agent.")
+100:        key_btn.clicked.connect(self._open_provider_dialog)
+101:        self._provider_btn = key_btn
+123:            self._log("SYS: Gemini is on deployment hold. Use the provider selector for supported providers.")
+135:    def _open_provider_dialog(self):
+136:        from provider_selector_ui import ProviderSelectorDialog
+138:        dialog = ProviderSelectorDialog(getattr(win, "_agent_backend", None), win)
+154:        self.setToolTip("Gemini is held; supported providers are selected per agent." if held else "AI mode - " + _DESCRIPTIONS.get(mode, ""))
+
+./setup_win7.py
+8:    print("\nLily local mode uses llama.cpp + Qwen; no API key is required.")
+
+./selftest.py
+181:    if not d["llama_found"]:
+182:        return [("Local model", FAIL, "llama.cpp not found at '%s'. Set llama_path in config/local_settings.json "
+183:                                      "or put llama-cli.exe in the 'llama' folder." % d["llama_path"])]
+188:        return [("Local model", PASS, "llama.cpp and model files found (live test skipped: --quick)")]
+206:    if "qwen" in low or "alibaba" in low:
+
+./usage_monitor_ui.py
+4:Reads persisted provider telemetry through the GUI backend adapter.
+29:            "Persisted usage totals across configured providers.",
+65:        self.form.addWidget(make_label("PROVIDER BREAKDOWN", "hdr"))
+66:        self.provider_text = make_label("Waiting for telemetry.", "dim")
+67:        self.provider_text.setWordWrap(True)
+68:        self.form.addWidget(self.provider_text)
+104:            "provider_usage_telemetry",
+115:        providers = data.get("providers") or {}
+126:        provider_lines = []
+128:        for pid, row in sorted(providers.items()):
+149:            provider_lines.append(
+173:        self.provider_text.setText(
+174:            "\n".join(provider_lines)
+175:            if provider_lines else "No provider usage recorded yet."
+237:            provider = event.get("provider") or "unknown"
+249:                    provider,
+
+./docs/lily_ai_mode_ui.py
+32:    ai_router.MODE_LOCAL: "local Qwen model, works offline with no key.",
+34:    ai_router.MODE_AUTO: "Gemini when available, local Qwen as the fallback.",
+37:    ai_router.MODE_LOCAL: "Use the local Qwen model. No internet or API key needed.",
+41:                         "or fails, fall back to the local Qwen model.",
+67:        return "LOCAL: Qwen on this PC, offline", False
+73:        return "AUTO: Gemini, else local Qwen", False
+74:    return "AUTO: no key yet - using local Qwen", True
+
+./nightfall/spending.py
+2:"""Fail-closed, one-request provider spending authorization."""
+42:    def request(self, agent_id, provider_id, model_id,
+46:        provider_id = str(provider_id or "").strip()
+50:        if not agent_id or not provider_id or not model_id:
+56:        if provider_id.lower() == "local":
+65:            "provider_id": provider_id,
+79:            "provider_id": provider_id,
+200:                    "provider_id": record["provider_id"],
+
+./nightfall/errors.py
+68:class ProviderHeld(NightfallError):
+69:    """The provider is under a deployment hold (see nightfall/holds.py): no credential is read, saved or used."""
+70:    code = "provider_held"
+78:    # provider errors carry a "kind"; map it to the public code list
+87:# provider / engine error "kind" -> public error code
+90:    "model": "model_missing", "network": "network", "timeout": "timeout", "ssl": "ssl", "server": "provider_unavailable",
+93:    "engine": "engine_failed", "held": "provider_held", "approval_required": "approval_required",
+
+./nightfall/agents.py
+6:* All settings (personality, provider policy, voice, wake words, memory access, language) are per agent.
+24:PROVIDER_MODES = ("strict", "auto", "local")
+51:        "provider": {"mode": "local", "primary": {"provider": "local", "model": "inherit"}, "fallback": [],
+126:    if not isinstance(d, dict) or not str(d.get("provider") or "").strip():
+127:        raise BadRequest("%s needs a provider" % what)
+128:    prov = str(d["provider"]).strip().lower()
+131:        raise BadRequest("invalid provider id %r" % prov)
+132:    holds.ensure_not_held(prov)          # a provider on deployment hold cannot be newly selected
+135:    return {"provider": prov, "model": model}
+315:        elif key == "provider":
+316:            pr = a["provider"]
+319:                    if v not in PROVIDER_MODES:
+320:                        raise BadRequest("provider mode must be one of %s" % ", ".join(PROVIDER_MODES))
+326:                        raise BadRequest("fallback must be a list of at most 4 provider/model entries")
+344:                    for provider_id, pool in v.items():
+345:                        pid = str(provider_id).strip().lower()
+348:                            raise BadRequest("invalid account-pool provider ID")
+392:                    raise BadRequest("unknown provider field %r" % k)
+
+./docs/lily_runtime.py
+217:LLAMA = _LOCAL_SETTINGS["llama_path"]
+
+./nightfall/adapter.py
+27:from .providers.anthropic import AnthropicProvider
+28:from .providers.gemini import GeminiProvider
+29:from .providers.local import LocalProvider
+30:from .providers.openai import OpenAIProvider
+31:from .providers.configured import load_configured_providers
+32:from .router import ProviderRouter, RouteError
+60:    """Load an explicitly selected OpenAI-compatible local HTTP backend."""
+72:    selected = str(config.get("llm_provider") or "").strip().lower()
+73:    supported = ("openai", "lmstudio", "localai", "jan", "llamacpp")
+78:    base_url = str(config.get("llm_url") or "").strip().rstrip("/")
+81:    if not base_url:
+84:    if not base_url.endswith("/v1"):
+85:        base_url += "/v1"
+87:    provider = OpenAIProvider(
+88:        base_url=base_url,
+91:        provider_id="local",
+92:        display_name="Redmi Qwen",
+96:    return provider, model
+127:        redmi_provider, redmi_model = _load_local_http_backend(paths.config_dir)
+128:        providers = {
+129:            "local": LocalProvider(
+132:                remote_provider=redmi_provider,
+135:            "openai": OpenAIProvider(),
+136:            "anthropic": AnthropicProvider(),
+137:            "gemini": GeminiProvider()
+139:        providers.update(load_configured_providers(paths.providers_file))
+142:        self.router = ProviderRouter(
+143:            providers, self.credentials, paths.telemetry_file, pub,
+213:                "credentials": {p: self.credentials.status(p) for p in ("openai", "anthropic", "gemini", "elevenlabs")},
+393:        self.agents.update(agent_id, {"provider": {"local_model": model_id}}); return self.agents.get(agent_id)["provider"]
+395:    # -- providers ---------------------------------------------------------------------------------------------
+397:    def list_providers(self):
+400:                for pid, p in self.router.providers.items()]
+403:    def list_provider_models(self, provider, agent_id=None):
+404:        holds.ensure_not_held(provider)
+405:        ref = (self.agents.get(agent_id).get("credential_ref") or {}).get(provider) if agent_id else None
+406:        return self.router.list_models(provider, ref)
+409:    def set_credential(self, provider, secret, agent_id=None):
+410:        holds.ensure_not_held(provider)
+411:        if provider not in self.router.providers and provider != "elevenlabs":
+412:            raise NotFound("unknown provider %r" % provider)
+413:        ref = provider if not agent_id else "%s:%s" % (provider, agent_id)
+416:            cr = dict(self.agents.get(agent_id).get("credential_ref") or {}); cr[provider] = agent_id
+421:    def clear_credential(self, provider, agent_id=None):
+422:        return {"cleared": self.credentials.clear(provider if not agent_id else "%s:%s" % (provider, agent_id))}
+425:    def credential_status(self, provider, agent_id=None):
+426:        return self.credentials.status(provider, agent_id)
+429:    def test_provider(self, provider, model=None, agent_id=None, deep=False):
+430:        holds.ensure_not_held(provider)
+432:        ref = (self.agents.get(agent_id).get("credential_ref") or {}).get(provider) if agent_id else None
+433:        self._bg(lambda: self.bus.publish("provider.test_result", agent_id, rid,
+434:                 dict(self.router.test_provider(provider, ref, model or "", deep, agent_id=agent_id), provider=provider)), "nightfall-provtest")
+438:    def set_agent_provider(self, agent_id, policy):
+439:        self.agents.update(agent_id, {"provider": policy}); return self.agents.get(agent_id)["provider"]
+442:    def provider_telemetry(self):
+
+./nightfall/holds.py
+1:"""Deployment holds: providers that must not be activated in this deployment.
+3:Google Gemini is NOT ACTIVATED (pending eligibility review, decided by the project owner). While a provider is
+5:requests with one. Every credential path (``secrets_store``), the provider router, the Gemini provider, the
+14:from .errors import ProviderHeld
+25:def canonical(provider_id) -> str:
+26:    pid = str(provider_id or "").strip().lower()
+30:def hold_reason(provider_id) -> str:
+31:    """Reason text if the provider is on hold, else ''."""
+32:    return HELD.get(canonical(provider_id), "")
+35:def is_held(provider_id) -> bool:
+36:    return bool(hold_reason(provider_id))
+39:def ensure_not_held(provider_id) -> None:
+40:    reason = hold_reason(provider_id)
+42:        raise ProviderHeld(reason)
+
+./nightfall/language.py
+225:    family = "qwen3" if ("qwen3" in arch or "qwen3" in name) else \
+226:             "qwen2.5" if "qwen2.5" in name or "qwen2_5" in name else \
+227:             "qwen2" if arch == "qwen2" or "qwen2" in name else (arch or "unknown")
+231:        note = "English is the best-supported language for every Qwen size."
+
+./nightfall/gui_compat/m_speech.py
+144:                                   "Answered by %s%s." % (last.get("provider") or "?", " after a fallback" if last.get("fell_back") else ""), "", last.get("at"))
+169:        return [ac.ProviderOption("rate", "Speaking rate", "int", 50, 400, 5, [], 175, "Words per minute (system voices)."),
+170:                ac.ProviderOption("volume", "Volume", "float", 0.0, 1.0, 0.05, [], 1.0, ""),
+171:                ac.ProviderOption("speed", "Speed", "float", 0.5, 2.0, 0.05, [], 1.0, "")]
+183:                state, reason = "needs_credential", "No API key is saved for this voice provider."
+190:            provs.append(ac.TTSProviderInfo(b["id"], "System voice (SAPI)" if b["id"] == "sapi" else b["id"], "online" if b.get("online") else "system",
+214:    def set_voice_config(self, agent_id, enabled=None, provider_id=None, voice_id=None, options=None):
+220:        if provider_id is not None:
+221:            if provider_id not in ("sapi", "elevenlabs"):
+222:                return err(ac.ErrorCode.INVALID_ARGUMENT, "Unknown voice provider %r (available: sapi, elevenlabs)." % safe(provider_id, 30))
+223:            patch["backend"] = provider_id
+
+./nightfall/gui_compat/m_agents.py
+17:        cfg = self.svc.agents.get(agent_id)["provider"]
+21:        return prim.get("provider", "local"), cfg.get("mode"), prim.get("model", "")
+26:        prov = self.svc.router.providers.get(pid)
+
+./agent_gui_core.py
+8:Nothing in this module talks to the runtime, providers, models or files other than through the adapter.
+516:            text = "QUOTA REACHED (the provider is reachable): " + text
+518:            text = "PROVIDER UNREACHABLE: " + text
+
+./nightfall/gui_compat/adapter.py
+18:from .m_providers import ProvidersMixin
+23:class NightfallAgentBackend(AgentsMixin, ProvidersMixin, LocalMixin, SpeechMixin, DataMixin, CoreMixin, ac.AgentBackendBase):
+48:            "ai.agent_credentials", "providers.list", "providers.credentials", "providers.test", "providers.status",
+49:            "providers.details", "providers.model_check", "credentials.profiles", "credentials.vault",
+70:        feats["tts.online"] = (A, "") if "elevenlabs" in self.svc.tts.backends else (N, "No online voice provider is configured.")                                                                                               
+73:    def provider_usage_telemetry(self):
+74:        """Return persisted provider usage telemetry without exposing credentials."""
+
+./provider_catalog.py
+1:"""Provider DISPLAY catalog for the universal provider selector (Qt-free).
+3:IMPORTANT: being listed here does NOT mean a provider works.  This catalog only supplies names, logo keys and
+4:decorative accents for the twelve external providers.  Availability, models, credentials and test results come from
+5:the backend adapter (``agent_contract``).  A catalog provider the backend does not list is shown as NOT YET
+6:INTEGRATED; a backend provider that is not in this catalog is appended (expandable) with a fallback logo.
+8:Nothing here claims prices, quotas, plans or model names.  Local Qwen is not an API provider: it is LOCAL mode.
+17:ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "provider_assets")
+20:CatalogEntry = namedtuple("CatalogEntry", "provider_id display_name subtitle monogram accent")
+28:    CatalogEntry("openrouter", "OpenRouter", "Multi-provider router", "OR", "#7c8cff"),
+30:    CatalogEntry("nvidia_nim", "NVIDIA NIM", "NVIDIA NIM endpoints", "NV", "#76d13a"),
+33:    CatalogEntry("huggingface", "Hugging Face Inference Providers", "Inference Providers", "HF", "#ffd23f"),
+34:    CatalogEntry("openai", "OpenAI", "OpenAI API", "AI", "#40c8a8"),
+37:CATALOG_IDS = tuple(c.provider_id for c in CATALOG)
+47:    "claude": "anthropic", "anthropic_claude": "anthropic", "open_ai": "openai",
+50:# Deployment holds decided by the project owner (NOT by the backend).  A held provider is shown but cannot be
+58:def canonical_id(provider_id):
+59:    pid = str(provider_id or "").strip().lower()
+63:def hold_reason(provider_id, info=None):
+64:    """Reason text when the provider is on hold (GUI deployment hold or a backend ``activation_hold``), else ''."""
+65:    reason = DEPLOYMENT_HOLDS.get(canonical_id(provider_id), "")
+71:def find_logo_path(provider_id):
+72:    """Path of a bundled logo file ``provider_assets/<id>.png|svg`` or '' (never touches the network)."""
+74:        path = os.path.join(ASSET_DIR, canonical_id(provider_id) + ext)
+80:class ProviderEntry(object):
+83:    def __init__(self, provider_id, display_name, subtitle, monogram, accent, in_catalog, info, connected):
+84:        self.provider_id = provider_id            # id the BACKEND uses for calls (not the alias)
+85:        self.canonical = canonical_id(provider_id)
+91:        self.info = info                          # agent_contract.ProviderInfo or None
+93:        self.hold = hold_reason(provider_id, info)
+106:        """May the GUI offer key entry / save / test / selection for this provider?"""
+119:    """Merge the catalog with ``ProviderInfo`` objects from ``list_providers`` -> List[ProviderEntry].
+121:    * all twelve catalog providers are always present, in catalog order;
+122:    * a catalog provider the backend does not list is not_integrated (or not_connected without a backend);
+123:    * backend providers outside the catalog are appended (fallback logo); the local engine is never listed here.
+127:        if info.kind != "llm" or canonical_id(info.provider_id) == "local":
+129:        by_canon.setdefault(canonical_id(info.provider_id), info)
+132:        info = by_canon.pop(c.provider_id, None)
+133:        pid = info.provider_id if info is not None else c.provider_id
+134:        entries.append(ProviderEntry(pid, c.display_name, c.subtitle, c.monogram, c.accent, True, info, connected))
+137:        entries.append(ProviderEntry(info.provider_id, label, info.notes or "Backend-provided provider",
+155:        return "KEY: not available (provider on hold)", "warn"
+157:        return "KEY: unavailable until the backend integrates this provider", "dim"
+167:        return "KEY: saved %s but REJECTED by the provider" % profile.masked, "err"
+
+./nightfall/gui_compat/util.py
+18:from ..providers.base import ProviderError
+24:# NightfallError.code / ProviderError.kind -> contract ErrorCode
+30:    "vault_unavailable": ac.ErrorCode.VAULT_UNAVAILABLE, "provider_held": ac.ErrorCode.UNAVAILABLE,
+44:# provider error kind -> contract availability
+53:    "quota": "The provider reported that the quota or credit is used up.",
+54:    "rate_limit": "The provider reported that requests are arriving too fast.",
+55:    "auth": "The provider rejected the API key.", "no_key": "No API key is set.",
+56:    "network": "The provider could not be reached.", "timeout": "The provider did not answer in time.",
+57:    "ssl": "The secure connection failed its certificate check.", "server": "The provider reported a server problem.",
+58:    "model": "The provider does not know the selected model.", "blocked": "The provider declined the request.",
+59:    "empty": "The provider returned an empty answer.", "bad_response": "The provider returned an unusable answer.",
+60:    "request": "The provider rejected the request.", "engine": "The local model engine failed.",
+62:    "not_configured": "The provider is not configured.", "unsupported": "That is not supported.",
+75:def err(code: str, message: str, detail: str = "", retryable: bool = False, provider_id: str = "", **data: Any) -> "ac.Result":
+76:    return ac.Result.failure(code, safe(message) or "The request failed.", safe(detail), retryable, provider_id, **data)
+89:    if isinstance(exc, ProviderError):
+91:                            "", exc.kind in _RETRYABLE, exc.provider or "", {})
+99:    if not isinstance(exc, (NightfallError, ProviderError, RouteError)):
+
+./nightfall/gguf.py
+4:context length, chat template and size without starting llama.cpp. Large arrays (the tokenizer vocabulary) are
+18:# llama_ftype values (general.file_type) -> readable quantization
+
+./nightfall/gui_compat/m_local.py
+2:"""Contract methods: local brain (llama.cpp / Qwen) registry, validation, default and per-agent model, runtime options.
+16:ENV_LLAMA = ("LILY_LLAMA_PATH", "LILY_LLAMA")
+27:            lm = self.svc.agents.get(aid)["provider"].get("local_model", "inherit")
+43:        env_over = [n for n in ENV_MODEL + ENV_LLAMA if os.environ.get(n)]
+50:        env_llama = next((os.environ[n] for n in ENV_LLAMA if os.environ.get(n)), "")
+51:        llama = env_llama or str(st.get("llama_path") or "")
+52:        found = bool(llama) and os.path.isfile(llama)
+53:        note = "" if llama else "No llama-cli path is configured; the engine looks in its usual locations."
+54:        if llama and not found:
+55:            note = "The configured llama-cli path does not exist."
+56:        return ac.LocalBrainSettings(safe(llama, 300), found, note, [self._model_info(r, default_id) for r in rows], default_id,
+129:        prev = self.svc.agents.get(agent_id)["provider"].get("local_model", "inherit")
+
+./nightfall/tts.py
+22:from .providers.base import ProviderError, _json_or_none, classify_http
+23:from .providers.http import request_json
+80:    def __init__(self, play_wav: Callable[[bytes], None], base_url: str = "https://api.elevenlabs.io", opener=None,
+82:        self.base_url, self._play, self._opener, self._stop = base_url.rstrip("/"), play_wav, opener, stop_fn
+89:            raise ProviderError("no_key", "no ElevenLabs API key is set", "elevenlabs")
+92:            raise ProviderError("model", "no ElevenLabs voice is selected for this agent", "elevenlabs")
+93:        url = "%s/v1/text-to-speech/%s?output_format=pcm_22050" % (self.base_url, vid)
+101:            raise ProviderError("empty", "ElevenLabs returned no audio", "elevenlabs")
+111:            raise ProviderError("no_key", "no ElevenLabs API key is set", "elevenlabs")
+112:        status, hdr, raw = request_json("GET", self.base_url + "/v1/voices", {"xi-api-key": key}, None, 20.0,
+118:            raise ProviderError("bad_response", "unexpected voice list", "elevenlabs")
+230:            except ProviderError as exc:
+
+./nightfall/gui_compat/events.py
+47:        self._log(aid, "info", "chat", "Answered via %s%s." % (d.get("provider", "?"), " (fallback used)" if d.get("fell_back") else ""))
+49:            self.a.emit("provider_status_changed", aid, status=self.a.build_provider_status(d.get("provider", ""), aid))
+58:    def _on_chat_provider_fallback(self, ev, aid, d):
+59:        self._log(aid, "warn", "provider", "Switched from %s to %s (reason: %s)." % (d.get("from"), d.get("to"), d.get("reason")))
+60:        self.a.emit("provider_status_changed", aid, status=self.a.build_provider_status(d.get("from", ""), aid))
+78:            keys = {"provider", "voice", "wake", "personality", "role"}
+80:        if keys & {"provider"}:
+92:        if keys & {"enabled", "muted", "provider", "voice", "wake"}:
+141:    # -- models / providers -------------------------------------------------------------------------------------
+148:    def _on_provider_test_result(self, ev, aid, d):
+149:        self.a.emit("provider_status_changed", aid, status=self.a.build_provider_status(d.get("provider", ""), aid or None))
+150:        self._log(aid, "info" if d.get("ok") else "warn", "provider",
+151:                  "Connection test for %s: %s." % (d.get("provider", "?"), "ok" if d.get("ok") else safe(d.get("kind") or "failed", 40)))
+
+./nightfall/gui_compat/m_providers.py
+2:"""Contract methods: providers, models, per-agent AI config, credentials, credential profiles, vault (contract 1.1).
+5:fabricated provider data - models come only from a real list call; providers without an adapter are listed
+14:from ..errors import NightfallError, NotFound, ProviderHeld
+15:from ..provider_registry import ProviderRegistry
+24:class ProvidersMixin(object):
+27:    def registry(self) -> ProviderRegistry:
+30:            reg = self._registry = ProviderRegistry(self.svc.router)
+33:    def _pid(self, provider_id: str) -> str:
+34:        return holds.canonical(provider_id)
+36:    def _gate(self, provider_id: str, need_adapter: bool = True):
+37:        """None when the provider may be used, else the failure Result (unknown / on hold / no adapter)."""
+38:        pid = self._pid(provider_id)
+41:            return err(ac.ErrorCode.UNAVAILABLE, reason, provider_id=pid)
+45:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+47:            return err(ac.ErrorCode.UNSUPPORTED, "This provider is not integrated in the backend yet.", provider_id=pid)                                                                                                         
+50:    def _info(self, row: Dict[str, Any]) -> "ac.ProviderInfo":
+52:        return ac.ProviderInfo(row["provider_id"], row["label"], row["kind"], row["needs_credential"],
+58:        pid = row["provider_id"]
+84:    # -- providers -----------------------------------------------------------------------------------------------
+86:    def list_providers(self, kind="llm"):
+93:                out.append(ac.ProviderInfo(b["id"], b["id"], "tts", bool(b.get("needs_key")), False, "", False,
+98:            return ok([ac.ProviderInfo("google", "Google online recognition", "stt", False, False, "", False, ac.Availability.UNKNOWN,
+100:                       ac.ProviderInfo("vosk", "Vosk offline recognition", "stt", False, False, "", False, ac.Availability.UNKNOWN,
+105:    def get_provider_details(self, provider_id):
+106:        pid = self._pid(provider_id)
+110:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+114:    def list_models(self, provider_id, refresh=False):
+115:        pid = self._pid(provider_id)
+125:            return err(ac.ErrorCode.NO_KEY, "Save an API key for this provider to list its models.", provider_id=pid)
+135:                       retryable=kind in ("network", "timeout", "server", "rate_limit"), provider_id=pid)
+143:    def validate_model_id(self, provider_id, model_id, profile_id=None):
+144:        pid = self._pid(provider_id)
+158:            return ok(ac.ModelCheck(mid, "verified", "Listed by the provider."))
+159:        return ok(ac.ModelCheck(mid, "invalid", "The provider's own model list does not contain this id."))
+164:        p = a["provider"]
+174:            cfg.provider_id, cfg.model_id = prim.get("provider", "local"), prim.get("model", "")
+177:                cfg.fallback_policy, cfg.fallback_provider_id, cfg.fallback_model_id = ac.FallbackPolicy.MANUAL, fb[0]["provider"], fb[0].get("model", "")
+180:            ref = refs.get(cfg.provider_id, "")
+213:            patch.update(mode="local", primary={"provider": "local", "model": "inherit"}, fallback=[], local_fallback=False)
+215:            pid = self._pid(config.provider_id)
+220:                return err(ac.ErrorCode.INVALID_ARGUMENT, "Choose an online provider for API or AUTO mode, or use LOCAL mode.")
+227:                    return err(ac.ErrorCode.INVALID_ARGUMENT, "AUTO mode needs a fallback: automatic (local Qwen) or a chosen provider.")                                                                                       
+231:                    fb = self._pid(config.fallback_provider_id)
+238:                        patch.update(mode="auto", fallback=[{"provider": fb, "model": config.fallback_model_id or ""}], local_fallback=False)
+239:            patch["primary"] = {"provider": pid, "model": config.model_id or ""}
+243:                    return err(ac.ErrorCode.NOT_FOUND, "That credential profile does not exist.", provider_id=pid)
+247:        self.svc.agents.update(agent_id, {"provider": patch, "credential_ref": refs})
+253:    def get_agent_account_pool(self, agent_id, provider_id):
+257:        pid = self._pid(provider_id)
+265:                "The local provider does not use credential account pools."
+270:            (agent.get("provider") or {}).get("account_pools") or {}
+275:            provider_id=pid,
+282:    def set_agent_account_pool(self, agent_id, provider_id, config):
+292:        pid = self._pid(provider_id)
+300:                "The local provider does not use credential account pools."
+309:        if config.provider_id and self._pid(config.provider_id) != pid:
+312:                "The account-pool provider does not match the requested provider."
+339:                    provider_id=pid
+371:            ((current_agent.get("provider") or {}).get("account_pools") or {})
+377:            {"provider": {"account_pools": all_pools}}
+382:            provider_id=pid,
+399:            uses = (a["provider"].get("mode") != "local" and (a["provider"].get("primary") or {}).get("provider") == pid) or ref                                                                                                
+410:    def list_credential_profiles(self, provider_id):
+411:        bad = self._gate(provider_id)
+414:        pid = self._pid(provider_id)
+418:    def save_credential_profile(self, provider_id, secret, profile_id=None, label=""):
+419:        bad = self._gate(provider_id)
+422:        pid = self._pid(provider_id)
+426:                       provider_id=pid)
+430:            return err(ac.ErrorCode.INVALID_ARGUMENT, "That profile id is not allowed.", provider_id=pid)
+435:        self.emit("credentials_changed", "", provider_id=pid, profile_id=profile_id, change="saved")
+436:        self.add_log("", "info", "provider", "A credential profile for %s was saved." % pid, profile=profile_id)
+441:    def remove_credential_profile(self, provider_id, profile_id, force=False):
+442:        bad = self._gate(provider_id)
+445:        pid = self._pid(provider_id)
+448:            return err(ac.ErrorCode.UNSUPPORTED, "That key comes from an environment variable; remove it from the environment instead.", provider_id=pid)
+450:            return err(ac.ErrorCode.NOT_FOUND, "That credential profile does not exist.", provider_id=pid)
+453:            return err(ac.ErrorCode.CONFLICT, "Agents still use this profile. Remove it anyway to switch them to the provider default.",
+454:                       provider_id=pid, used_by=used)
+462:        self.emit("credentials_changed", "", provider_id=pid, profile_id=profile_id, change="removed")
+463:        self.add_log("", "info", "provider", "A credential profile for %s was removed." % pid, profile=profile_id)
+481:    def get_credential_status(self, provider_id, agent_id=None):
+482:        pid = self._pid(provider_id)
+489:                return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+493:    def set_credential(self, provider_id, secret, agent_id=None):
+494:        pid = self._pid(provider_id)
+508:    def remove_credential(self, provider_id, agent_id=None):
+509:        pid = self._pid(provider_id)
+525:            return err(ac.ErrorCode.UNSUPPORTED, "The local engine is tested from the local model settings.", provider_id=pid)                                                                                                  
+529:                return err(ac.ErrorCode.NO_KEY, "No key is saved or typed for this provider.", provider_id=pid)
+531:        out = self.svc.router.test_provider(pid, profile if profile and profile != "env" else None, model_id or "", False,
+535:            res = ac.ConnectionTestResult(True, pid, model_id or "", ms, safe(out.get("message") or "The provider accepted the key.", 200), None, ac.Availability.AVAILABLE)                                                    
+545:            self.emit("provider_status_changed", agent_id, status=self._provider_status(pid, agent_id or None))
+546:        self.add_log(agent_id, "info" if res.ok else "warn", "provider", "Connection test for %s: %s." % (pid, "ok" if res.ok else (res.error.code if res.error else "failed")))
+550:    def test_provider_connection(self, provider_id, agent_id=None, model_id=None, candidate_secret=None):
+551:        pid = self._pid(provider_id)
+560:    def test_provider_profile(self, provider_id, model_id=None, profile_id=None, candidate_secret=None):
+561:        return self._run_test(self._pid(provider_id), profile_id, model_id or "", candidate_secret)
+563:    def _provider_status(self, pid: str, agent_id: Optional[str]) -> "ac.ProviderStatus":
+574:        return ac.ProviderStatus(pid, agent_id or "", avail, safe(reason, 200), err_info, time.time() if (t is not None and t.ok) else None,
+578:    def get_provider_status(self, provider_id, agent_id=None):
+579:        pid = self._pid(provider_id)
+585:            return err(ac.ErrorCode.NOT_FOUND, "Unknown provider %r." % safe(provider_id, 40))
+586:        return ok(self._provider_status(pid, agent_id))
+588:    # build_provider_status is used by the event translator
+589:    def build_provider_status(self, provider_id: str, agent_id: Optional[str] = None):
+591:            return self._provider_status(self._pid(provider_id or "local"), agent_id)
+593:            return ac.ProviderStatus(provider_id or "", agent_id or "", ac.Availability.UNKNOWN, "Unknown provider.", None, None, None, False, "", time.time())                                                                 
+
+./nightfall/models.py
+105:    thinking = "<think>" in tpl or "enable_thinking" in tpl or arch.startswith("qwen3") or "qwen3" in name
+106:    if "<|im_start|>" in tpl or arch.startswith("qwen") or "qwen" in name:
+108:                "note": ("Qwen3-style model: reasoning is suppressed by prefilling an empty think block."
+113:        return {"template": "mistral", "thinking_model": False, "note": "Mistral/Llama-2 template (not built in)."}
+153:            raise BadRequest("llama.cpp needs a .gguf file (got %s)" % os.path.basename(path))
+331:        report["arch_note"] = ("If llama.cpp reports 'unknown model architecture %r', the program is older than "
+353:            elif k == "extra_llama_args":
+355:                    raise BadRequest("extra_llama_args must be a list of strings")
+363:        out = {k: cur.get(k) for k in list(SETTING_KEYS) + ["chat_template", "model_path", "llama_path"]}
+498:        except Exception as exc:     # engine errors are typed; the message already carries llama.cpp hints
+
+./nightfall/gui_compat/core.py
+28:        self._conn_tests = {}      # type: Dict[tuple, Any]            (provider, profile) -> ConnectionTestResult
+73:            self._last[agent_id] = {"ok": True, "provider": d.get("provider") or "", "model": d.get("model") or "",
+
+./nightfall/events.py
+13:                     "model.test_result", "provider.test_result", "system.")
+
+./nightfall/paths.py
+35:    def providers_file(self) -> str:
+36:        return os.path.join(self.config_dir, "providers.json")
+65:        return os.path.join(self.data_dir, "provider_telemetry.json")
+
+./nightfall/agent_runtime.py
+13:from .providers.base import ProviderError
+152:                        {"provider": "local", "model": "identity-rule", "fell_back": False, "origin": origin})
+159:                   "provider": "local", "model": "identity-rule", "fell_back": False, "attempts": [],
+162:                          {k: out[k] for k in ("text", "conversation_id", "language", "provider", "model", "fell_back", "diagnosis")})
+215:            raise RouteError(ProviderError("empty", "the answer was empty after cleaning", res.provider), res.attempts)
+217:        if self.models is not None and res.provider == "local":
+219:                meta_model = self.models.effective_model_info(agent.get("provider", {}).get("local_model", "inherit"))
+224:                    {"provider": res.provider, "model": res.model, "fell_back": res.fell_back, "origin": origin})
+232:               "provider": res.provider, "model": res.model, "fell_back": res.fell_back, "attempts": res.attempts,
+234:        self._publish("chat.reply", agent_id, request_id, {k: out[k] for k in ("text", "conversation_id", "language", "provider", "model", "fell_back", "diagnosis")})
+
+./nightfall/router.py
+2:"""Per-agent provider routing.
+4:Modes (agent["provider"]["mode"]):
+5:  strict - ONLY the primary provider. Any failure is returned to the caller; nothing else is ever tried.
+9:A circuit breaker skips a provider that keeps failing with transport/server errors, in auto mode only.
+20:from .providers.base import ChatRequest, ChatResponse, ProviderError
+30:    def __init__(self, error: ProviderError, attempts: List[Dict[str, Any]]):
+42:        self.fell_back = len({a.get('provider') for a in attempts if a.get('provider')}) > 1
+43:        self.provider = response.provider
+47:class ProviderRouter(object):
+48:    def __init__(self, providers: Dict[str, Any], credentials, telemetry_path: Optional[str] = None,
+51:        self.providers = dict(providers)
+61:        self._tel = {"schema": 1, "providers": {}, "fallbacks": 0, "since": now_iso()}
+64:            if status in ("ok", "restored") and isinstance(data.get("providers"), dict):
+68:    def provider(self, pid: str):
+69:        p = self.providers.get(pid)
+71:            raise NotFound("unknown provider %r" % pid)
+75:        row = self._tel["providers"].setdefault(
+153:        # Invalid provider data is retained in the event record,
+177:        # Local llama.cpp and OpenAI-compatible servers use the
+178:        # OpenAI Chat Completions usage structure.
+179:        schema_provider = (
+180:            pid if pid in ("anthropic", "gemini") else "openai"
+183:        normalized = normalize_usage(schema_provider, usage)
+184:        normalized["provider_id"] = pid
+188:            "provider": pid,
+254:            providers = {}
+255:            for pid, original in self._tel["providers"].items():
+268:                providers[pid] = row
+273:                "providers": providers
+278:            self._tel = {"schema": 1, "providers": {}, "fallbacks": 0, "since": now_iso()}
+285:        policy = agent.get("provider") or {}
+360:                error = ProviderError(
+366:                    "provider": pid, "model": req.model,
+391:                raise ProviderError(
+393:                    "External provider request was not authorized (%s)." % status,
+404:                    raise ProviderError(
+406:                        "Request cancelled before provider transmission.",
+420:            except ProviderError as exc:
+425:                    "provider": pid,
+469:                "provider": pid,
+481:        error = ProviderError(
+492:        pol = agent.get("provider") or {}
+497:        primary = pol.get("primary") or {"provider": "local", "model": local_model}
+498:        steps = [(primary["provider"], primary.get("model") or "")]
+499:        if primary["provider"] == "local" and not primary.get("model"):
+503:                steps.append((fb["provider"], fb.get("model") or ""))
+517:        pol = agent.get("provider") or {}
+526:                prov = self.provider(pid)
+528:                last = ProviderError("not_configured", str(exc), pid)
+530:                    "provider": pid, "model": model,
+538:                last = ProviderError("held", holds.hold_reason(pid), pid)
+540:                    "provider": pid, "model": model,
+549:                    "provider": pid, "model": model,
+556:                    raise ProviderError("cancelled", "cancelled", pid)
+566:                had_other_provider = any(
+567:                    a.get("provider") and a.get("provider") != pid
+574:                if had_other_provider:
+581:            except ProviderError as exc:
+590:                        "provider": pid,
+605:                        "chat.provider_fallback",
+612:            last = ProviderError(
+614:                "no provider is available for this agent",
+620:    def test_provider(self, pid: str, agent_ref: Optional[str] = None, model: str = "", deep: bool = False,
+628:            prov = self.provider(pid)
+641:                    raise ProviderError(
+648:            # before calling the provider's test method.
+661:                    purpose="deep_provider_test",
+662:                    chat_request_id="provider-test",
+674:                        "message": "Deep provider test was not authorized (%s)."
+679:        except ProviderError as exc:
+688:            prov = self.provider(pid)
+693:        except ProviderError as exc:
+
+./nightfall/prompting.py
+6:the model's context (llama.cpp would then drop the OLDEST tokens, i.e. the identity block).
+32:    """ChatML text ending with the assistant turn opener (Qwen family). For thinking models an empty think block is
+
+./nightfall/tasks.py
+392:                         "the local model runs one generation at a time. Tasks on online providers can overlap."
+
+./nightfall/providers/configured.py
+1:"""Load additional OpenAI-compatible providers from config/providers.json."""
+9:from .openai import OpenAIProvider
+12:_RESERVED = {"local", "openai", "anthropic", "gemini"}
+13:_PROVIDER_ID = re.compile(r"^[a-z0-9_-]{1,40}$")
+16:def load_configured_providers(path):
+17:    """Return configured provider adapters without loading API credentials."""
+25:        raise ValueError("Cannot read providers.json: %s" % type(exc).__name__)
+28:        raise ValueError("Unsupported providers.json schema.")
+30:    entries = config.get("providers")
+32:        raise ValueError("'providers' must be a list.")
+38:            raise ValueError("Each provider definition must be an object.")
+41:        if not _PROVIDER_ID.fullmatch(pid):
+42:            raise ValueError("Invalid provider ID.")
+45:            raise ValueError("Cannot override a built-in provider.")
+48:            raise ValueError("Duplicate provider ID: %s" % pid)
+50:        if entry.get("type") != "openai_compatible":
+51:            raise ValueError("Unsupported provider type for %s." % pid)
+53:        base_url = str(entry.get("base_url", "")).strip().rstrip("/")
+54:        parts = urlsplit(base_url)
+56:        if (not base_url or not parts.hostname or parts.username or
+58:            raise ValueError("Invalid base URL for provider %s." % pid)
+60:        # HTTPS is required for remote endpoints.
+62:        check_url(base_url, pid)
+74:            raise ValueError("Invalid display name for provider %s." % pid)
+76:        result[pid] = OpenAIProvider(
+77:            base_url=base_url,
+79:            provider_id=pid,
+
+./nightfall/secrets_store.py
+1:"""Credential vault. Secrets are write-only for the GUI: nothing outside the provider layer ever gets a secret back,
+9:    only provider id, profile id, label, last four characters and timestamps.
+11:  * Providers under a deployment hold (``holds.py``, currently Gemini) are neither read nor written: ``set``
+32:    "openai": ("OPENAI_API_KEY",), "anthropic": ("ANTHROPIC_API_KEY",),
+132:    """"openai" -> ("openai", "default"); "openai:work" -> ("openai", "work")."""
+133:    provider, _, profile = str(ref).partition(":")
+134:    return provider, profile or DEFAULT_PROFILE
+137:def make_ref(provider: str, profile_id: Optional[str]) -> str:
+138:    return provider if not profile_id or profile_id == DEFAULT_PROFILE else "%s:%s" % (provider, profile_id)
+204:    def _env_secret(self, provider: str) -> str:
+205:        for name in ENV_VARS.get(provider, ()) + ("NIGHTFALL_KEY_%s" % provider.upper(),):
+226:            provider, profile = split_ref(ref)
+228:            return {"provider_id": provider, "profile_id": profile, "label": profile,
+236:        provider, profile = split_ref(ref)
+237:        holds.ensure_not_held(provider)
+252:                "provider_id": provider, "profile_id": profile,
+267:        return self.status(provider, None if profile == DEFAULT_PROFILE else profile)
+281:    # -- read side (providers only) ------------------------------------------------------------------------------
+282:    def resolve(self, provider: str, agent_ref: Optional[str] = None) -> Tuple[str, str]:
+283:        """(secret, source). Order: environment > profile ref > provider default > legacy Gemini file.
+284:        A held provider returns ("", "") without touching the environment or any file."""
+285:        if holds.is_held(provider):
+287:        env = self._env_secret(provider)
+293:                s = self._peek("%s:%s" % (provider, agent_ref))
+296:            s = self._peek(provider)
+299:        if provider == "gemini":
+306:    def resolve_saved_profile(self, provider: str, profile_id: str) -> Tuple[str, str]:
+308:        provider = str(provider or "").strip().lower()
+311:        if holds.is_held(provider):
+314:        if not re.match(r"^[a-z0-9_-]{1,40}$", provider):
+315:            raise BadRequest("invalid provider id")
+320:        ref = make_ref(provider, profile_id)
+331:    def status(self, provider: str, agent_ref: Optional[str] = None) -> Dict[str, Any]:
+332:        held = holds.hold_reason(provider)
+334:            return {"provider": provider, "configured": False, "masked": "", "source": "hold", "storage": "none",
+336:        secret, source = self.resolve(provider, agent_ref)
+337:        out = {"provider": provider, "configured": bool(secret), "masked": mask(secret) if secret else "",
+350:    def profiles(self, provider: str) -> List[Dict[str, Any]]:
+351:        """Metadata of the stored profiles of one provider (never a secret), plus an environment override entry."""
+352:        if holds.is_held(provider):
+355:        env = self._env_secret(provider)
+358:            out.append({"profile_id": "env", "provider_id": provider, "label": "Environment variable",
+364:                if p != provider:
+367:                out.append({"profile_id": prof, "provider_id": provider, "label": m.get("label") or prof,
+372:    def has_profile(self, provider: str, profile_id: str) -> bool:
+374:            return make_ref(provider, profile_id) in self._data["items"]
+376:    def remove_profile(self, provider: str, profile_id: str) -> bool:
+377:        if holds.is_held(provider):
+381:        return self.clear(make_ref(provider, profile_id))
+
+./nightfall/providers/http.py
+5:* https is required except for loopback hosts (local OpenAI-compatible servers, tests);
+23:from .base import ProviderError
+35:def check_url(url: str, provider: str = "",
+57:    raise ProviderError(
+61:        provider
+81:                 provider: str = "", cancel: Optional[threading.Event] = None, opener=None,
+84:    (the provider classifies them); transport problems raise ProviderError(network|timeout|ssl|cancelled)."""
+85:    check_url(url, provider, allow_private_http=allow_private_http)
+123:            raise ProviderError("cancelled", "the request was cancelled", provider)
+125:            raise ProviderError("timeout", "no answer within %d seconds" % int(timeout), provider)
+129:        if isinstance(exc, ProviderError):
+132:            raise ProviderError("ssl", SSL_HINT, provider)
+134:            raise ProviderError("timeout", "the connection timed out", provider)
+136:            raise ProviderError("network", "cannot reach the server (no internet connection or DNS problem)", provider)                                                                                                         
+137:        raise ProviderError("network", "network error (%s: %s)" % (type(reason).__name__, redact(str(reason))[:120]), provider)
+140:        raise ProviderError("bad_response", "the reply was unexpectedly large", provider)
+
+./nightfall/inference.py
+3:core/local_engine starts one ``llama-cli`` process per generation and already allows only one at a time. This
+
+./nightfall/providers/gemini.py
+16:from .base import ChatRequest, ChatResponse, Provider, ProviderError, _json_or_none, classify_http
+23:class GeminiProvider(Provider):
+29:    def __init__(self, base_url: str = "https://generativelanguage.googleapis.com/v1beta", opener=None):
+30:        self.base_url = base_url.rstrip("/")
+43:            raise ProviderError("held", holds.hold_reason(self.id), self.id)
+45:            raise ProviderError("no_key", "no Gemini API key is set", self.id)
+48:            url = self.base_url + "/models?pageSize=100" + (("&pageToken=" + token) if token else "")
+54:                raise ProviderError("bad_response", "the model list had an unexpected shape", self.id)
+71:            raise ProviderError("held", holds.hold_reason(self.id), self.id)
+73:            raise ProviderError("no_key", "no Gemini API key is set", self.id)
+80:            raise ProviderError("request", "there is no user message to send", self.id)
+88:        status, hdr, raw = request_json("POST", "%s/%s:generateContent" % (self.base_url, self._model_path(model)),
+94:            raise ProviderError("bad_response", "the reply was not valid JSON", self.id)
+97:            raise ProviderError("blocked", "Gemini blocked this request (%s)" % str(fb["blockReason"])[:40], self.id)
+100:            raise ProviderError("empty", "Gemini returned no answer", self.id)
+106:                raise ProviderError("blocked", "Gemini declined to answer (%s)" % reason, self.id)
+107:            raise ProviderError("empty", "Gemini returned an empty answer%s" % ((" (%s)" % reason) if reason else ""), self.id)
+112:            raise ProviderError("held", holds.hold_reason(self.id), self.id)
+116:            raise ProviderError("model", "the key works but the model '%s' is not available to it" % model, self.id)
+
+./nightfall/providers/openai.py
+2:"""OpenAI (and OpenAI-compatible servers) through Chat Completions.
+4:Verified against the official reference on 2026-10-30: ``POST /v1/chat/completions`` is still supported (OpenAI
+8:provider config sets ``send_temperature``.
+17:from .base import ChatRequest, ChatResponse, Provider, ProviderError, _json_or_none, classify_http
+23:class OpenAIProvider(Provider):
+24:    id = "openai"
+25:    display_name = "OpenAI"
+29:    def __init__(self, base_url: str = "https://api.openai.com/v1", send_temperature: bool = False, opener=None,
+30:                 requires_key: bool = True, provider_id: str = "openai", display_name: str = "OpenAI",
+35:        self.base_url = base_url.rstrip("/")
+39:        self.id = provider_id
+52:            raise ProviderError("no_key", "no %s API key is set" % self.display_name, self.id)
+53:        status, hdr, raw = request_json("GET", self.base_url + "/models", self._headers(key), None, timeout, self.id,
+60:            raise ProviderError("bad_response", "the model list had an unexpected shape", self.id)
+67:            raise ProviderError("no_key", "no %s API key is set" % self.display_name, self.id)
+69:            raise ProviderError("model", "no %s model is selected" % self.display_name, self.id)
+82:        status, hdr, raw = request_json("POST", self.base_url + "/chat/completions", self._headers(key), body,
+89:            raise ProviderError("bad_response", "the reply was not valid JSON", self.id)
+92:            raise ProviderError("empty", "%s returned no answer" % self.display_name, self.id)
+102:                raise ProviderError("blocked", "%s declined to answer (%s)" % (self.display_name,
+104:            raise ProviderError("empty", "%s returned an empty answer%s" % (
+113:            raise ProviderError("model", "the key works but the model '%s' is not in this account's model list" % model, self.id)
+
+./nightfall/usage.py
+2:"""Normalize token usage returned by different LLM providers.
+35:def normalize_usage(provider_id, usage):
+36:    """Convert provider-specific usage dictionaries to a common structure."""
+38:    provider = str(provider_id or "").strip().lower()
+41:        "provider_id": provider,
+42:        "schema": provider if provider in ("openai", "anthropic", "gemini") else "generic",
+64:    if provider == "openai":
+84:    elif provider == "anthropic":
+103:    elif provider == "gemini":
+154:    if provider == "anthropic":
+
+./nightfall/providers/anthropic.py
+8:that send them get a 400), so this provider never sends sampling parameters. The version header is configurable
+16:from .base import ChatRequest, ChatResponse, Provider, ProviderError, _json_or_none, classify_http, normalize_alternating
+22:class AnthropicProvider(Provider):
+27:    def __init__(self, base_url: str = "https://api.anthropic.com", api_version: str = DEFAULT_VERSION, opener=None):
+28:        self.base_url = base_url.rstrip("/")
+37:            raise ProviderError("no_key", "no Anthropic API key is set", self.id)
+40:            url = self.base_url + "/v1/models?limit=100" + (("&after_id=" + after) if after else "")
+46:                raise ProviderError("bad_response", "the model list had an unexpected shape", self.id)
+59:            raise ProviderError("no_key", "no Anthropic API key is set", self.id)
+61:            raise ProviderError("model", "no Claude model is selected", self.id)
+64:            raise ProviderError("request", "there is no user message to send", self.id)
+70:        status, hdr, raw = request_json("POST", self.base_url + "/v1/messages", self._headers(key), body, req.timeout,
+76:            raise ProviderError("bad_response", "the reply had an unexpected shape", self.id)
+82:                raise ProviderError("blocked", "Claude declined to answer", self.id)
+83:            raise ProviderError("empty", "Claude returned an empty answer%s" % ((" (stop_reason=%s)" % stop) if stop else ""), self.id)
+91:            raise ProviderError("model", "the key works but the model '%s' is not available to it" % model, self.id)
+
+./nightfall/providers/local.py
+2:"""The shared local Qwen/llama.cpp brain as a provider (no credentials, no network)."""
+10:from .base import ChatRequest, ChatResponse, Provider, ProviderError
+13:class LocalProvider(Provider):
+15:    display_name = "Local model (llama.cpp)"
+19:    def __init__(self, inference, models, remote_provider=None, remote_model=""):
+22:        self.remote_provider = remote_provider
+26:        if self.remote_provider is not None:
+30:                    "label": "Redmi Qwen (phone)",
+34:            return self.remote_provider.list_models("", timeout, cancel)
+44:        if self.remote_provider is not None:
+51:                raise ProviderError(
+53:                    "No Redmi Qwen model is configured.",
+65:            return self.remote_provider.chat(remote_request, "", cancel)
+72:            raise ProviderError("model", str(exc), self.id)
+83:            raise ProviderError("busy", str(exc), self.id)
+85:            raise ProviderError("cancelled", str(exc), self.id)
+90:            raise ProviderError(kind, str(exc), self.id)
+93:            raise ProviderError("empty", "the local model produced no text", self.id)
+97:        if self.remote_provider is not None:
+102:                    raise ProviderError(
+104:                        "No Redmi Qwen model is configured.",
+108:                response = self.remote_provider.chat(
+122:                    "message": "Redmi Qwen answered in %d ms." % response.latency_ms
+125:            rows = self.remote_provider.list_models("", timeout, cancel)
+128:                "message": "Redmi Qwen server responded; %d model entries found." % len(rows),
+
+./nightfall/providers/__init__.py
+1:"""Provider implementations (standard library only)."""
+
+./nightfall/providers/base.py
+2:"""Provider abstraction: request/response types, the error taxonomy and HTTP-status classification."""
+16:class ProviderError(Exception):
+17:    """A provider failure. str(error) is safe to show: it is redacted and never contains a credential."""
+19:    def __init__(self, kind: str, message: str, provider: str = "", status: Optional[int] = None,
+24:        self.provider = provider
+42:    def __init__(self, text: str, provider: str, model: str, usage: Optional[Dict[str, Any]] = None,
+44:        self.text, self.provider, self.model = text, provider, model
+50:class Provider(object):
+101:def classify_http(status: int, raw: str, headers: Dict[str, str], provider: str, model: str = "") -> ProviderError:
+102:    """Map an HTTP error to a ProviderError kind. Heuristic on the message text where the status alone is ambiguous
+119:    label = provider or "the provider"
+124:        return ProviderError("auth", "%s rejected the credentials. Check the API key%s." % (label, suffix), provider, status)                                                                                                   
+127:            return ProviderError("quota", "%s refused the request because of billing or quota%s." % (label, suffix), provider, status)
+128:        return ProviderError("auth", "%s says this key is not allowed to do that%s." % (label, suffix), provider, status)                                                                                                       
+130:        return ProviderError("quota", "%s reports no remaining credit or billing problem%s." % (label, suffix), provider, status)
+133:        return ProviderError("model", "%s does not know the model '%s'%s." % (label, model, suffix), provider, status)
+136:            return ProviderError("quota", "%s says the quota or credit is used up%s." % (label, suffix), provider, status, retry)                                                                                               
+138:            return ProviderError("quota", "%s says the daily quota is used up%s." % (label, suffix), provider, status, retry)
+139:        return ProviderError("rate_limit", "%s is rate limiting requests; wait and retry%s." % (label, suffix), provider, status, retry)
+141:        return ProviderError("timeout", "%s timed out on its side (HTTP %d)." % (label, status), provider, status)
+143:        return ProviderError("server", "%s had a server problem or is overloaded (HTTP %d)%s." % (label, status, suffix),
+144:                             provider, status, retry)
+145:    return ProviderError("request", "%s rejected the request (HTTP %d)%s." % (label, status, suffix), provider, status)
+
+./lily_config.py
+5:machine specific: llama.cpp and the model are located from the settings file,
+22:    "llama_path": "",
+30:    "no_conversation_flag": "auto",   # auto | on | off  (-no-cnv for newer llama-cli builds)
+31:    "extra_llama_args": [],
+
+./nightfall/provider_registry.py
+1:"""Provider registry: the GUI's twelve catalog ids plus the local engine, with HONEST integration facts.
+5:appear READY. No model id is hard-coded anywhere: models come from the provider's own list endpoint (needs a key).
+14:# (provider_id, label) in the GUI catalog order. Ids are the GUI's exact ids (provider_catalog.CATALOG).
+18:    ("vercel_ai_gateway", "Vercel AI Gateway"), ("huggingface", "Hugging Face Inference Providers"),
+19:    ("openai", "OpenAI"), ("anthropic", "Anthropic Claude"),
+23:NOT_INTEGRATED_NOTE = ("No adapter in this backend yet. Many providers offer an OpenAI-compatible endpoint, but the "
+24:                       "endpoint, authentication and model listing have not been verified or tested, so this provider "                                                                                                          
+30:class ProviderRegistry(object):
+35:        prov = self.router.providers.get(pid)
+42:        return {"provider_id": pid, "label": label, "kind": "llm", "needs_credential": True,
+49:        return {"provider_id": "local", "label": "Local Qwen (llama.cpp)", "kind": "llm", "needs_credential": False,
+50:                "supports_model_listing": True, "integrated": "local" in self.router.providers,
+53:                "notes": "Selected through LOCAL mode, not through the API provider carousel."}
+59:        for pid, prov in self.router.providers.items():          # a backend provider outside the catalog is still listed
+67:            if row["provider_id"] == pid:
+69:        raise NotFound("unknown provider %r" % pid)
+                                                                                                                  
++--(kali?kali)-[~/Kiyoto/TopAgent/Top Agent - Main]
++-$ 
