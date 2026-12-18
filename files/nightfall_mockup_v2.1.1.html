@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NIGHTFALL Mission Control – design prototype v2.1</title>
+<meta name="claude:search" content="Visual design prototype v2.1 of NIGHTFALL Mission Control: nine screens, chat-only notice, three approval lanes, host verification ladder and not-connected states. v2.1 draws unavailable controls disabled with a reason: microphone stop, host tests, spending approval and tool confirmation answers. Dark purple and black with cyan accents. Layout only, no real data.">
+<style>
+:root{color-scheme:dark;--bg0:#07050D;--bg1:#0D0919;--s1:#141024;--s2:#1B1530;--s3:#251D40;--bd:#2E2552;--bd2:#43377A;--pf:#6D3FE0;--pt:#A78BFA;--cy:#22D3EE;--tq:#2DD4BF;--eb:#60A5FA;--t1:#EDE9FE;--t2:#B9B0DC;--t3:#9A90C4;--ok:#34D399;--wn:#FBBF24;--er:#F87171;--dis:#6B6392;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg0);color:var(--t1);font:13px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;min-height:100%}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.top{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--bg1);border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.brand{font-weight:600;letter-spacing:.08em;color:var(--pt)}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--bd);background:var(--s2);border-radius:6px;padding:3px 9px;font-size:12px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--t3);display:inline-block}.dot.ok{background:var(--ok)}.dot.wn{background:var(--wn)}.dot.er{background:var(--er)}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden}.seg span{padding:3px 10px;background:var(--s2);font-size:12px}.seg .on{background:var(--pf);color:#fff}
+.dash{border-style:dashed;color:var(--t3)}
+.ban{padding:5px 12px;font-size:12px;border-bottom:1px solid var(--bd)}.ban.wn{background:#2a2108;color:var(--wn);border-color:#5b4a10}.ban.co{background:#0b2530;color:var(--cy);border-color:#164a5c}
+.wrap{display:flex;flex:1;min-height:0}
+nav{width:178px;background:var(--bg1);border-right:1px solid var(--bd);padding:8px;display:flex;flex-direction:column;gap:2px;flex:none}
+nav button{background:none;border:0;text-align:left;padding:8px 10px;border-radius:6px;color:var(--t2);min-height:34px}nav button:hover{background:var(--s2)}
+nav button[aria-selected=true]{background:var(--s3);color:var(--t1);box-shadow:inset 2px 0 var(--cy)}
+main{flex:1;padding:14px;overflow:auto;min-width:0}
+h1{font-size:18px;margin:0 0 2px}h2{font-size:12px;margin:0 0 8px;color:var(--t3);letter-spacing:.06em;text-transform:uppercase}
+.sub{color:var(--t3);margin:0 0 12px}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.p{background:rgba(20,16,36,.92);border:1px solid var(--bd);border-radius:10px;padding:14px;box-shadow:inset 0 1px rgba(255,255,255,.04);min-width:0}
+.p.nc{border-style:dashed;color:var(--t2)}.p.nc b{color:var(--t1)}
+.s2{grid-column:span 2}@media(max-width:700px){.s2{grid-column:auto}}
+.row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}.grow{flex:1;min-width:0}
+.dim{color:var(--t3)}.ok{color:var(--ok)}.wn{color:var(--wn)}.er{color:var(--er)}
+.btn{background:var(--s2);border:1px solid var(--bd2);border-radius:6px;padding:5px 12px;min-height:32px}.btn.pri{background:var(--pf);border-color:var(--pf);color:#fff}.btn.dg{border-color:var(--er);color:var(--er)}.btn[disabled]{color:var(--dis);cursor:not-allowed;border-style:dashed;background:transparent}
+.why{font-size:12px;color:var(--wn);margin:6px 0 0}.why code{color:var(--t2)}
+.lane.nc{background:transparent;border-left-style:dashed;border-top:1px dashed var(--bd);border-right:1px dashed var(--bd);border-bottom:1px dashed var(--bd)}
+.spec{border:1px dashed var(--bd2);border-radius:8px;padding:8px 10px;margin-top:8px}.spec summary{cursor:pointer;color:var(--t2);font-size:12px}
+.spec dl{margin:8px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:12px}.spec dt{color:var(--t3)}.spec dd{margin:0;color:var(--t2)}
+.chip.wring{border-color:var(--wn)}
+.av{width:26px;height:26px;border-radius:50%;border:2px solid;display:inline-grid;place-items:center;font-weight:600;font-size:12px;background:var(--s3);flex:none}
+.tabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}.tabs button{background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:5px 12px}.tabs button[aria-selected=true]{border-color:var(--cy);color:var(--cy)}
+input{background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:6px 8px;width:100%}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;padding:6px;background:var(--s2)}td{padding:7px 6px;border-bottom:1px solid var(--bd)}.sc{overflow-x:auto}
+.tg{font-size:10px;font-weight:600;border:1px solid var(--bd2);border-radius:4px;padding:0 4px;color:var(--pt);margin-left:6px;white-space:nowrap}.notags .tg{display:none}
+.lane{border-left:3px solid;border-radius:6px;background:var(--s2);padding:10px;margin-bottom:8px}.lane.tool{border-color:var(--wn)}.lane.sp{border-color:var(--eb)}.lane.task{border-color:var(--tq)}
+.lb{font-size:11px;font-weight:600;letter-spacing:.06em}
+.step{display:flex;gap:8px;align-items:center;padding:5px 0}.step i{width:18px;height:18px;border-radius:50%;border:2px solid var(--bd2);display:inline-block;flex:none}
+.cm{background:var(--s3);color:var(--t2);padding:6px 10px;border-radius:6px;margin:4px 0;font-size:12px}
+.mo{position:fixed;inset:0;background:rgba(7,5,13,.72);display:none;place-items:center;z-index:9}.mo.on{display:grid}.dlg{background:var(--s1);border:1px solid var(--bd2);border-radius:14px;padding:18px;width:min(420px,92vw)}
+.status{display:flex;gap:14px;padding:5px 12px;background:var(--bg1);border-top:1px solid var(--bd);font-size:12px;color:var(--t3);flex-wrap:wrap}
+@media(max-width:820px){nav{width:52px}nav button{font-size:0;padding:8px 0;text-align:center}nav button::before{content:attr(data-n);font-size:13px}}
+</style></head><body>
+<div class="top"><span class="brand">◉ NIGHTFALL</span>
+<span class="chip"><span class="av" style="width:18px;height:18px;border-color:#B58AF5;font-size:10px">L</span>Lily <span class="dot ok"></span></span>
+<span class="seg" role="group" aria-label="Mode"><span class="on">LOCAL</span><span>API</span><span>AUTO</span></span>
+<span class="chip">Model: <span class="dim">as reported</span></span><span style="flex:1"></span>
+<span class="chip dash" title="The backend does not report whether the microphone is capturing. LIVE appears only if it does; this build has no such signal.">🎤 Mic: not reported</span>
+<span class="chip dash" title="No camera feature exists">📷 Camera: not implemented</span>
+<span class="chip" title="Task lane only until other lanes are connected">🔔 Task approvals only</span>
+<span class="chip"><span class="dot wn"></span>DEMO</span>
+<label class="chip"><input id="tg" type="checkbox" checked style="width:auto"> contract tags</label></div>
+<div class="ban wn">DESIGN PROTOTYPE v2.1.1 — layout only. Nothing here is system data; real screens show only what the backend reports. Dashed, disabled controls need a backend method that does not exist yet; each one says so. Tags: C existing · C~ incomplete · P proposed · N not implemented.</div>
+<div class="ban co">CHAT ONLY — desktop actions are unavailable (<code>tools.dispatch</code> not available).</div>
+<div class="wrap"><nav id="nav" role="tablist" aria-label="Screens"></nav><main id="m" tabindex="-1"></main></div>
+<div class="mo" id="mo"><div class="dlg" role="dialog" aria-modal="true" aria-label="Clear all shared memory"><div class="ban wn">VISUAL PROTOTYPE ONLY — not connected to memory or backend actions.</div><h1 style="color:var(--er)">Clear ALL shared memory</h1>
+<p>This permanently deletes all <b>{n}</b> shared memory entries for every agent.</p><p class="dim">Type <b>DELETE ALL</b> to confirm:</p><input id="ph" autocomplete="off">
+<p class="dim" style="font-size:12px">Prototype controls only. This dialog does not delete memory.</p><p style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="cn" autofocus>Close prototype</button><button class="btn dg" id="ok" disabled aria-disabled="true" title="Prototype only; no backend action is connected">DELETE EVERYTHING (DISABLED)</button></p>
+<p class="dim" style="font-size:12px">Illustrative only: the real application must use its existing confirmation flow and backend checks for <code>confirmed</code> and <code>expected_count</code>. This mockup has no delete handler.</p></div></div>
+<div class="status"><span>Backend: demo</span><span>Tasks: –</span><span>CPU/RAM: this PC</span><span>GPU: not measurable</span><span>Approvals: task lane only</span></div>
+<script>
+const T=t=>`<span class="tg">${t}</span>`;
+const NAV=[["overview","Overview","1"],["agents","Agent Center","2"],["brain","Brain Manager","3"],["creative","Creative Studio","4"],["voice","Voice & Vision","5"],["workspace","Workspace","6"],["network","Network & Devices","7"],["security","Security Center","8"],["settings","Settings & Logs","9"]];
+const A=[["Lily","L","#B58AF5"],["Ultron","U","#AAB5C2"],["Shadow","S","#D6DCE5"],["Jarvis","J","#42DDF7"]];
+const av=a=>`<span class="av" style="border-color:${a[2]}">${a[1]}</span>`;
+const hd=(t,s)=>`<h1>${t}</h1><p class="sub">${s}</p>`;
+const P=(t,b,c="")=>`<div class="p ${c}"><h2>${t}</h2>${b}</div>`;
+const R=(l,v,g="")=>`<div class="row"><span class="grow">${l}${g?T(g):""}</span><span>${v}</span></div>`;
+const NC=(k,x,g)=>`<div class="p nc" style="text-align:center;padding:18px"><b>${k}</b>${g?T(g):""}<div class="dim">${x}</div></div>`;
+const NCn=x=>NC("NOT CONNECTED","The backend does not provide "+x+" yet.","P");
+const NIm=x=>NC("NOT IMPLEMENTED","This build has no "+x+".","N");
+const tabs=l=>`<div class="tabs" role="tablist">${l.map((x,i)=>`<button role="tab" aria-selected="${i==0}">${x}</button>`).join("")}</div>`;
+const ladder=()=>["Configured","Reachable","Inference verified","Fallback verified"].map((s,i)=>`<div class="step"><i></i><span class="grow">${s}</span><span class="dim">${i?"Not tested":"Not reported"}</span></div>`).join("");
+const S={
+overview:()=>hd("Mission Control","Summary and links. Every value comes from a Contract call.")+`<div class="g">
+${P("Active agent",`<div class="row">${av(A[0])}<b>Lily</b><span class="chip">state from backend</span></div><p class="dim">Mode and model chip as reported.</p>`)}
+${P("System health",R("Backend","Demo","C")+R("Local engine","Runtime found / not found","C")+R("Inference host","Unverified","P")+R("Credential vault","Reported by vault","C")+R("Providers","none configured is normal","C")+R("CPU / RAM (this PC)","measured locally","C~")+R("GPU","not measurable"),"s2")}
+${P("Four agents",`<div class="g">${A.map(a=>`<div class="row">${av(a)}<b>${a[0]}</b></div>`).join("")}</div><p class="dim">Roles are shown only if the backend supplies a description.</p>`,"s2")}
+${P("Running tasks",`<div class="dim">No tasks.</div>`)}
+${P("Approvals",R("Task","from list_tasks","C")+R("Tool","not connected","P")+R("Spending","not connected","P"))}
+${NCn("inference host records")}
+${P("Recent activity",`<div class="dim">Last 8 log entries (short, non-sensitive).</div>`)}</div>
+<div class="p" style="margin-top:12px;display:flex;gap:8px;align-items:center"><input placeholder="Message Lily…" aria-label="Quick message"><span class="chip">CHAT ONLY</span><button class="btn pri">Send</button></div>`,
+agents:()=>hd("Agent Center","Roster, conversation, tasks, configuration.")+`<div class="g" style="grid-template-columns:190px 1fr"><div class="p"><h2>Roster</h2>${A.map((a,i)=>`<div class="row" style="${i?"":"box-shadow:inset 2px 0 "+a[2]+";padding-left:6px"}">${av(a)}<span class="grow">${a[0]}</span><span class="dot ${i?"":"ok"}"></span></div>`).join("")}<p class="dim">Shared local queue: one at a time (backend note).</p></div>
+<div class="p">${tabs(["Conversation","Tasks","Configuration"])}
+<div class="cm">Layout example — agent message · provider · model as reported</div>
+<div class="cm" style="border-left:3px solid var(--bd2)">▸ Tool · short summary from backend ${T("P")} <span class="dim">audit link if available</span></div>
+<div class="lane tool nc"><span class="lb wn">TOOL APPROVAL — NOT CONNECTED</span> ${T("P")}<div>The SafetyGate can accept strict typed or spoken words when called, but the Mission Shell composer is not connected to it. Its text goes to send_user_message, and the Contract has no confirmation carrier or answer method.</div><div class="dim" style="font-size:12px">Documented rules: expires 60 s after the request · single use · strict reply words. No answer buttons are drawn.</div></div>
+<div style="display:flex;gap:6px;margin-top:8px"><input placeholder="Message Lily…" aria-label="Composer"><button class="btn" title="Stops the AI engine, an API request and speech. Does not stop microphone capture, a pending confirmation or the Nightfall request.">Interrupt</button><button class="btn pri">Send</button></div>
+<p class="dim" style="font-size:12px;margin:6px 0 0"><span class="chip">CHAT ONLY</span> Interrupt tooltip states exactly what it stops, and that it does not stop microphone capture.</p></div></div>`,
+brain:()=>hd("Brain Manager","Models, hosts, providers, routing, usage. Local-only is a normal state.")+tabs(["Models","Hosts","Providers","Routing","Usage"])+`<div class="g">
+${P("Local model registry",`<div class="sc"><table><tr><th>Model</th><th>Status</th><th>Size</th></tr><tr><td>From get_local_brain_settings</td><td>Not validated</td><td class="dim">–</td></tr></table></div>${T("C")}`,"s2")}
+${P("Engine mode",`<p>Per request — no model is kept loaded. One local generation at a time.</p><p class="dim">No Load / Unload controls in release 1.</p>`)}
+${NCn("a model package manifest (no model list is hard-coded)")}</div>
+<h2 style="margin-top:16px">Hosts tab — phone preferred, laptop fallback ${T("P")}</h2><div class="g">
+${["Phone (preferred)","Laptop llama-cli (fallback)"].map((h,i)=>P(h,`<p class="dim" style="margin:0 0 6px">Overall: <b>Unverified</b> · layout example, not a host record</p>`+ladder()+`<p style="margin-top:8px"><button class="btn" disabled aria-describedby="why-h${i}">Test reachability</button> <button class="btn" disabled aria-describedby="why-h${i}">Test inference</button></p><p class="why" id="why-h${i}">Disabled: the Contract has no <code>test_device</code> method yet. Nothing is tested from this screen.</p><p class="dim" style="font-size:12px">No Test fallback control is drawn. Fallback verified appears only after a recorded test. No access-key warning unless the backend reports none.</p>`)).join("")}</div>
+<h2 style="margin-top:16px">Providers tab</h2><div class="g">${P("OpenAI / Anthropic",R("Implemented","yes","C")+R("Credential","not configured")+R("Connection test","not tested")+R("Model verified","no")+`<p class="dim">Implemented, not live-tested.</p>`)}${P("Gemini",`<b class="wn">NOT ACTIVATED</b><p class="dim">Deployment hold. No key input, save, test or selection.</p>`)}</div>`,
+creative:()=>hd("Creative Studio","Reserved destination.")+NIm("image or video generation, editing or output management"),
+voice:()=>hd("Voice & Vision","Microphone state is always visible; vision is absent.")+`<div class="g">${P("Microphone",`<span class="chip dash">Mic: not reported</span>
+<details class="spec"><summary>Specimen: stored wake setting is on</summary><p style="margin:8px 0 4px"><span class="chip wring">Mic: not reported · wake setting on</span></p><p class="dim" style="font-size:12px;margin:0">Warning-ring visual variant only. It reports the stored wake setting, not microphone capture; it must never be read as LIVE or armed.</p></details>
+<p class="dim">The backend does not report whether the microphone is capturing, so LIVE is never shown in this build. Saved wake and push-to-talk settings are restored at start-up; this screen does not assume the microphone is off.</p>
+<div class="row"><span class="grow">Wake word (stored setting)${T("C")}</span><label class="chip"><input type="checkbox" style="width:auto" aria-describedby="wk"> saved setting</label></div>
+<p class="dim" id="wk" style="font-size:12px;margin:4px 0 8px">Saves this agent’s wake setting. The backend cannot confirm the microphone is listening; this switch does not by itself start or stop capture.</p>
+<p><button class="btn" disabled aria-describedby="whym">Disarm wake word</button> <button class="btn" disabled aria-describedby="whym">Disarm push-to-talk</button> <button class="btn" disabled aria-describedby="whym">Test microphone</button></p>
+<p class="why" id="whym">Disabled: the disarm controls exist only in the classic shell and the microphone test is not implemented. The mission shell has no verified path to them, the backend cannot report the result, and no stop has been tested on the target hardware. Interrupt does not stop capture.</p>
+<details class="spec"><summary>Specimen: the reserved LIVE state (cannot occur in this build)</summary><p style="margin:8px 0 4px"><span class="chip" style="border-style:dashed;color:var(--t3)"><span class="dot"></span>LIVE — listening (specimen)</span></p><p class="dim" style="font-size:12px;margin:0">Would appear only if a future backend signal reports capture as active. It would not pulse under Reduce motion, and it would have no stop button unless a verified stop path exists.</p></details>`)}${P("Camera",`<b>Not implemented</b><div class="dim">This build has no camera access.</div>`,"nc")}</div><div style="height:12px"></div>`+tabs(["Speech input","Speech output","Wake word","Vision"])+`<div class="g">${P("Recognition",R("Language","from stt settings","C")+R("Offline model","found / missing / invalid","C")+R("Pipeline","recognition · understanding · synthesis","C")+R("Mic test","not implemented — control disabled","N"))}${P("Vision tab",`<b>NOT IMPLEMENTED</b>${T("N")}<div class="dim">No image analysis or camera access in this build.</div>`,"nc")}</div>`,
+workspace:()=>hd("Workspace","Read-only files, shared memory, task outputs.")+tabs(["Files","Memory","Task outputs"])+`<div class="g">${P("Files",`<div class="sc"><table><tr><th>Name</th><th>Type</th><th>Size</th><th>Modified</th></tr><tr><td class="dim" colspan="4">list_workspace_files — read-only</td></tr></table></div>${T("C")}`,"s2")}${P("Preview",`<div class="dim">Text preview, truncated; paths outside the workspace are refused.</div>`)}
+${P("Memory — approved",`<p>User-authored add/edit and delete; "Shared memory is visible to all four agents."</p><button class="btn">Add</button> <button class="btn" id="cl">Clear all memory…</button> ${T("C")}`,"s2")}${NC("Proposals awaiting your approval — NOT CONNECTED","Memory proposals are not exposed to the interface yet. Approve and Reject appear here when they are.","P")}</div>`,
+network:()=>hd("Network & Devices","Release 1 is local-only.")+`<div class="g">${NCn("inference host records and verification")}${P("Provider reachability",R("Per provider","status words as reported","C"))}${P("Audio devices",`<div class="dim">Classic audio-device overlay, if kept.</div>${T("C~")}`)}${P("Dashboard",`<div class="dim">Read-only status line. Shown as “disabled” only if the backend reports it. No switch.</div>${T("P")}`)}</div><div class="p" style="margin-top:12px"><b>Remote access: not available in this release.</b></div>`,
+security:()=>hd("Security Center","The GUI displays; the backend enforces.")+tabs(["Approvals","Status","Capabilities","Audit","Privacy"])+`<div class="g"><div class="p s2"><h2>Approval inbox — three lanes</h2>
+<div class="lane task"><span class="lb" style="color:var(--tq)">TASK APPROVAL · VISUAL PROTOTYPE ONLY</span>${T("C")}<div>Sensitive task waiting on you. The real Contract has task-approval methods, but these mockup buttons are not wired to them.</div><button class="btn" disabled aria-disabled="true">Deny · demo</button> <button class="btn" disabled aria-disabled="true">Approve · demo</button></div>
+<div class="lane sp nc"><span class="lb" style="color:var(--eb)">SPENDING APPROVAL — NOT CONNECTED</span>${T("P")}<div>Spending approvals cannot be answered from this shell. The Contract has no spending-approval method yet, and the interface does not call the legacy service directly.</div><div class="dim" style="font-size:12px">Documented rules: one approval = one request · 120 s · the gate fails closed if nobody answers.</div><p style="margin:8px 0 0"><button class="btn" disabled aria-describedby="whysp">Deny</button> <button class="btn" disabled aria-describedby="whysp">Approve</button></p><p class="why" id="whysp">Disabled: Contract 1.1 has no <code>respond_spending_approval</code> method.</p></div>
+<div class="lane tool nc"><span class="lb wn">TOOL APPROVAL — NOT CONNECTED</span>${T("P")}<div>Appears when desktop actions become available. No answer buttons are designed until a confirmation carrier and an answer method are specified.</div><div class="dim" style="font-size:12px">Documented rules: expires 60 s after the request · single use · strict reply words · by voice only “confirm” · remote refused.</div><details class="spec"><summary>Specimen: future tool confirmation card (not live, no controls)</summary><dl><dt>Question</dt><dd>Text from the backend</dd><dt>Risk</dt><dd>Text from the backend, only if it supplies one</dd><dt>Expires</dt><dd>60 s by default; the live countdown comes from the expiry the backend supplies</dd><dt>How to answer</dt><dd>Instruction text from the backend</dd><dt>Scope</dt><dd>Only if the backend supplies one (Q4 is open)</dd><dt>Answer controls</dt><dd>Not specified. None drawn.</dd></dl></details></div>
+<p class="dim">No “Always allow”. Deny is the default focus on the task lane, the only lane with an answer path today. Scope is stated only if the backend supplies one.</p></div>
+${P("Capabilities and classification",`<div class="p nc" style="padding:12px"><b>No classification table has been approved.</b><div class="dim">Every desktop action is unavailable.</div></div><div class="sc"><table><tr><th>Action</th><th>Availability</th></tr><tr><td class="dim">(from backend)</td><td class="wn">Unavailable — not yet classified</td></tr></table></div>${T("P")}`)}
+${NC("Audit viewer — NOT CONNECTED","Audit records are written by the backend. Retention information not reported.","P")}
+${P("Status (each row has a source)",R("Credential vault","as reported","C")+R("Desktop actions","not available (key not reported)","P")+R("Provider holds","Gemini NOT ACTIVATED","C")+R("Dashboard","not reported","P")+R("Microphone capture","not reported","C~")+R("Camera","not implemented"))}</div>`,
+settings:()=>hd("Settings & Mission Logs","Preferences, diagnostics, activity log.")+tabs(["Appearance","Layout","Diagnostics","Mission Logs","About"])+`<div class="g">${P("Appearance",R("Accent","Nightfall purple / Classic HUD")+R("UI scale","100 · 125 · 150%")+R("Reduce motion","off")+R("Performance mode","off"))}${P("Mission Logs",`<div class="sc"><table><tr><th>Time</th><th>Level</th><th>Agent</th><th>Category</th><th>Message</th></tr><tr><td class="dim" colspan="5">get_activity_log · live via log_entry</td></tr></table></div><p class="dim">Mission Logs hold short, non-sensitive summaries. Full tool records are in the Security audit log.</p>${T("C")}`,"s2")}</div>`
+};
+const nav=document.getElementById("nav"),m=document.getElementById("m"),mo=document.getElementById("mo");
+function bind(){m.querySelectorAll(".tabs").forEach(t=>t.addEventListener("click",e=>{if(e.target.tagName=="BUTTON")[...t.children].forEach(b=>b.setAttribute("aria-selected",b==e.target))}));
+const c=document.getElementById("cl");if(c)c.onclick=()=>{ph.value="";ok.disabled=true;mo.classList.add("on");ph.focus()}}
+function go(k){[...nav.children].forEach(b=>b.setAttribute("aria-selected",b.dataset.k==k));m.innerHTML=S[k]();bind();try{history.replaceState(null,"","#"+k)}catch(e){}}
+NAV.forEach(([k,l,n])=>{const b=document.createElement("button");b.dataset.k=k;b.dataset.n=n;b.setAttribute("role","tab");b.textContent=l;b.onclick=()=>go(k);nav.appendChild(b)});
+const ph=document.getElementById("ph"),ok=document.getElementById("ok");
+ph.oninput=()=>ok.disabled=ph.value.trim()!=="DELETE ALL";document.getElementById("cn").onclick=ok.onclick=()=>mo.classList.remove("on");
+document.addEventListener("keydown",e=>{if(e.key=="Escape")mo.classList.remove("on");if(e.ctrlKey&&e.key>="1"&&e.key<="9"){e.preventDefault();go(NAV[e.key-1][0])}});
+document.getElementById("tg").onchange=e=>document.body.classList.toggle("notags",!e.target.checked);
+go(NAV.some(n=>"#"+n[0]==location.hash)?location.hash.slice(1):"overview");
+</script></body></html>
